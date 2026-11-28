@@ -42,7 +42,8 @@ npm run serve          # Browser-Version auf http://localhost:8080
 **Ohne eigene Installation:** Jeder Push auf `main` baut im Workflow **Build Rennhund (Android)** eine Debug-APK.
 Unter *Actions → letzter Lauf → Artifacts → Rennhund-debug-apk* herunterladen, entpacken, aufs Handy kopieren
 und installieren (einmalig „Installation aus unbekannten Quellen“ erlauben).
-Ein Tag wie `v1.0.0` legt zusätzlich ein GitHub-Release mit der APK an.
+Direkter Download der neuesten Testversion: https://github.com/simaehlmann-cloud/Rennhund/releases/download/aktuell/Rennhund-debug.apk
+Ein Tag wie `v1.0.0` legt zusätzlich ein eigenes GitHub-Release an.
 
 **Lokal** (Android Studio bzw. Android SDK + JDK 21 nötig):
 

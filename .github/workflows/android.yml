@@ -169,6 +169,26 @@ jobs:
           path: Rennhund-release.aab
           if-no-files-found: error
 
+      # Feste Download-Adresse fürs Handy, wird bei jedem Push auf main erneuert:
+      # https://github.com/simaehlmann-cloud/Rennhund/releases/download/aktuell/Rennhund-debug.apk
+      - name: Release „aktuell“ mit der neuesten APK
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: aktuell
+          name: Aktuelle Testversion
+          prerelease: true
+          make_latest: false
+          target_commitish: ${{ github.sha }}
+          body: |
+            Automatisch gebaut aus ${{ github.sha }}.
+            Rennhund-debug.apk aufs Android-Handy laden und installieren
+            (einmalig „Installation aus unbekannten Quellen“ erlauben).
+          files: |
+            Rennhund-debug.apk
+            Rennhund-release.apk
+          fail_on_unmatched_files: false
+
       - name: GitHub-Release mit APK
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
