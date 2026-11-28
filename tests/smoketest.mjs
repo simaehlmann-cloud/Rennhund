@@ -85,6 +85,16 @@ for (const cfg of CONFIGS) {
       const bad = badNumbers(S); if (bad.length) fail(`Ungültige Zahlen nach Woche ${w + 1}: ${bad.join(", ")}`);
       for (const p of S.players) if (!Array.isArray(p.dogs)) fail("Spieler ohne Hundeliste");
     }
+    // Speicherplätze: sichern, weiterspielen, zurückladen
+    const wk = S.week, ss = S.season;
+    ACT.slotsave({ n: 2 }); { const ok = document.getElementById("okBtn"); if (ok) ok.click(); }
+    if (!slotMeta(2)) fail("Speicherplatz 2 leer nach dem Speichern");
+    if (!allOver()) { endWeek(); closeModal(); }
+    ACT.slotload({ n: 2 }); document.getElementById("okBtn").click();
+    if (S.week !== wk || S.season !== ss) fail(`Speicherplatz lädt falschen Stand (${S.season}/${S.week} statt ${ss}/${wk})`);
+    ACT.nav({ v: "buero" }); ACT.slotdel({ n: 2 }); document.getElementById("okBtn").click();
+    if (slotMeta(2)) fail("Speicherplatz 2 nicht gelöscht");
+    for (const [v] of VIEWS) ACT.nav({ v });
     // Speichern und Laden
     save(); const back = load(); if (!back || back.players.length !== S.players.length) fail("Spielstand lässt sich nicht laden");
     return { log, season: S.season, week: S.week, players: S.players.map(p => `${p.kennel}: ${LIG[p.league].short}, ${Math.round(p.cash)} DM, ${p.dogs.length} Hunde${p.over ? ", pleite" : ""}`) };

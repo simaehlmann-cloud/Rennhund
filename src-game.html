@@ -10652,6 +10652,50 @@ function privacyText(){
     <p class="small">Die Kamera wird nur geöffnet, wenn du „Code empfangen“ wählst, und dein Gerät fragt vorher um Erlaubnis. Das Kamerabild und gewählte Fotos werden nur auf dem Gerät ausgewertet und weder gespeichert noch verschickt. Wohin du einen kopierten Text schickst, entscheidest du selbst. Ein Hund-Code enthält nur die Daten des Hundes und den Namen deines Zwingers.</p>
     <p class="small">Das Spiel lädt keine Schriften oder Bibliotheken von fremden Servern. Löschen kannst du alles im Büro unter „Daten auf diesem Gerät löschen“.</p>`;
 }
+/* ============ Speicherplätze ============ */
+const SLOTS=3, SLOTKEY=n=>"rennhund-slot-"+n;
+function slotMeta(n){try{const m=localStorage.getItem(SLOTKEY(n)+"-info");return m?JSON.parse(m):null}catch(e){return null}}
+function slotText(m){
+  const d=new Date(m.t);
+  return `${m.names.map(esc).join(", ")} · ${1985+m.season}, Woche ${m.week} · ${esc(m.liga)}<br><span class="muted">gespeichert ${d.toLocaleDateString("de-DE")} ${d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span>`;
+}
+function vSlots(){
+  return `<div class="grid">${[1,2,3].map(n=>{const m=slotMeta(n);
+    return `<div class="card"><div class="nm"><span>Platz ${n}</span><span class="small muted">${m?"belegt":"frei"}</span></div>
+      <p class="small">${m?slotText(m):"Noch nichts gespeichert."}</p>
+      <div class="row"><button class="btn sm def" data-act="slotsave" data-n="${n}">Hier speichern</button>${m?`<button class="btn sm" data-act="slotload" data-n="${n}">Laden</button><button class="btn sm" data-act="slotdel" data-n="${n}">Löschen</button>`:""}</div></div>`}).join("")}</div>
+    <p class="small muted">Das laufende Spiel speichert sich nach jeder Aktion von selbst. Die Plätze sind zusätzliche Sicherungen, zum Beispiel vor einer riskanten Wette oder für ein zweites Spiel.</p>`;
+}
+function useLoaded(o){
+  S=migrate(o); bind();
+  if(!S.lots)refreshLots();
+  if(!S.pyr)upgradePyramid();
+  save(); closeModal(); render();
+}
+const SACT={
+  slotsave(d){
+    const n=+d.n, go=()=>{
+      try{
+        localStorage.setItem(SLOTKEY(n),JSON.stringify(S));
+        localStorage.setItem(SLOTKEY(n)+"-info",JSON.stringify({t:Date.now(),season:S.season,week:S.week,names:S.players.map(p=>p.kennel),liga:LIG[S.players[S.cur].league].short}));
+        toast(`Auf Platz ${n} gespeichert.`);
+      }catch(e){toast("Speichern fehlgeschlagen: Der Speicher ist voll.")}
+      render();
+    };
+    if(slotMeta(n))openConfirm(`Platz ${n} überschreiben?`,"Der dort gespeicherte Spielstand wird ersetzt.","Überschreiben",go); else go();
+  },
+  slotload(d){
+    const n=+d.n;
+    openConfirm(`Platz ${n} laden?`,"Das laufende Spiel wird durch den gespeicherten Stand ersetzt. Sichere es vorher auf einem anderen Platz, wenn du es behalten willst.","Laden",()=>{
+      try{const o=JSON.parse(localStorage.getItem(SLOTKEY(n)));if(!o||!(o.v===2||o.v===3))throw 0;useLoaded(o);toast(`Platz ${n} geladen.`)}
+      catch(e){toast("Dieser Spielstand ist beschädigt.")}
+    });
+  },
+  slotdel(d){
+    const n=+d.n;
+    openConfirm(`Platz ${n} löschen?`,"Der gespeicherte Spielstand ist danach weg.","Löschen",()=>{try{localStorage.removeItem(SLOTKEY(n));localStorage.removeItem(SLOTKEY(n)+"-info")}catch(e){}render()});
+  }
+};
 const XACT={
   xdog(){
     const dog=S.dogs.find(x=>x.id===+$("xDog").value); if(!dog)return;
@@ -10664,7 +10708,7 @@ const XACT={
   },
   async xsave(){const txt=await exportSave();showCodes("Spielstand",txt,"Das andere Gerät liest alle Teile nacheinander. Die Codes wechseln von selbst.")},
   xrecv(){openReceive()},
-  wipe(){openConfirm("Alle Daten löschen?","Der Spielstand auf diesem Gerät wird endgültig gelöscht.","Löschen",()=>{try{localStorage.removeItem(KEY)}catch(e){}newGame();render();openSetup()})}
+  wipe(){openConfirm("Alle Daten löschen?","Der Spielstand und alle Speicherplätze auf diesem Gerät werden endgültig gelöscht.","Löschen",()=>{try{localStorage.removeItem(KEY);for(let n=1;n<=SLOTS;n++){localStorage.removeItem(SLOTKEY(n));localStorage.removeItem(SLOTKEY(n)+"-info")}}catch(e){}newGame();render();openSetup()})}
 };
 
 </script>
@@ -11379,12 +11423,13 @@ const ACT={
   },
   setup(){openSetup()},
   sound(){S.sound=!S.sound;save();render()},
+  vibe(){S.vibe=S.vibe===false;save();render();if(S.vibe)DEV.buzz(false)},
   newgame(){openSetup()},
   close(){closeModal();render()},
   skip(){if(modalState&&modalState.anim)modalState.anim.skip=true},
   help(){S.view="hilfe";render()}
 };
-Object.assign(ACT,XACT);
+Object.assign(ACT,XACT,SACT);
 function inRaceEntry(id){return S.races.some(r=>!r.done&&r.slots.some(s=>s.entry===id))}
 function sellPrice(d){return Math.round(d.value*.85/10)*10}
 
@@ -11490,7 +11535,7 @@ function vAuktion(){
 
 /* ============ Modals ============ */
 function openModal(html){$("modal").innerHTML=`<div class="modal" role="dialog" aria-modal="true">${html}</div>`}
-function closeModal(){if(modalState&&modalState.cleanup)try{modalState.cleanup()}catch(e){}if(modalState&&modalState.anim)modalState.anim.stop=true;if(modalState&&modalState.auction)clearTimeout(modalState.auction.timer);modalState=null;$("modal").innerHTML=""}
+function closeModal(){if(modalState&&modalState.anim)DEV.awake(false);if(modalState&&modalState.cleanup)try{modalState.cleanup()}catch(e){}if(modalState&&modalState.anim)modalState.anim.stop=true;if(modalState&&modalState.auction)clearTimeout(modalState.auction.timer);modalState=null;$("modal").innerHTML=""}
 function handover(){
   openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Spielerwechsel</h3></div><div class="wbody">
     <p class="small muted">Saison ${1985+S.season}, Woche ${S.week}</p><h4>${esc(S.kennel)} ist dran</h4>
@@ -11566,6 +11611,25 @@ function tone(f,d,type="square",vol=.04,when=0){
   try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime+when;const o=AC.createOscillator(),g=AC.createGain();
     o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}
 }
+/* Geräte-Funktionen: in der App über Capacitor, im Browser über Web-APIs, sonst stillschweigend nichts */
+const DEV={
+  lock:null,
+  plug(n){const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins[n]||null},
+  awake(on){
+    try{const K=DEV.plug("KeepAwake");
+      if(K){(on?K.keepAwake():K.allowSleep()).catch(()=>{});return}
+      if(on&&!DEV.lock&&navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{DEV.lock=l}).catch(()=>{});
+      if(!on&&DEV.lock){DEV.lock.release().catch(()=>{});DEV.lock=null}
+    }catch(e){}
+  },
+  buzz(strong){
+    if(!S||S.vibe===false)return;
+    try{const H=DEV.plug("Haptics");
+      if(H){(strong?H.notification({type:"SUCCESS"}):H.impact({style:"MEDIUM"})).catch(()=>{});return}
+      if(navigator.vibrate)navigator.vibrate(strong?[60,40,120]:40);
+    }catch(e){}
+  }
+};
 function fanfare(){[523,659,784,1046].forEach((f,i)=>tone(f,.18,"square",.04,i*.12))}
 
 function animate(race,P,sim,msgs){
@@ -11579,6 +11643,7 @@ function animate(race,P,sim,msgs){
   const evs=sim.ev.slice().sort((a,b)=>a.t-b.t);
   const lens=m=>{const l=m/.065;return l<.3?"einer Nasenlänge":l<.75?"einem Kopf":l<1.5?"einer Länge":`${(Math.round(l*2)/2).toString().replace(".",",")} Längen`};
   tone(880,.35,"square",.05); tone(660,.5,"square",.04,.4);
+  DEV.awake(true); DEV.buzz(false);
   const total=sim.frames.length;
   function draw(){
     const f=sim.frames[Math.min(fi,total-1)];
@@ -11635,7 +11700,7 @@ function animate(race,P,sim,msgs){
     if(!said100&&f[lead]>race.dist-100){said100=true;const s=[...f.keys()].sort((a,b)=>f[b]-f[a]);say(`Noch 100 Meter! ${P[s[0]].name} vor ${P[s[1]].name}!`);lastMsgT=tsim}
     const s=[...f.keys()].sort((a,b)=>(sim.fin[a]!==null&&sim.fin[a]<=tsim?sim.fin[a]-1e4:0)-(sim.fin[b]!==null&&sim.fin[b]<=tsim?sim.fin[b]-1e4:0)||f[b]-f[a]);
     ord.innerHTML=`<span class="muted">${tsim.toFixed(1).replace(".",",")} s</span> `+s.map(i=>`<span class="chip" style="${chipStyle(i)}">${i+1}</span>`).join(" ");
-    if(!finShown&&f[lead]>=race.dist){finShown=true;const a=sim.order[0],b=sim.order[1],m=sim.fin[b]-sim.fin[a];say(m<.04?`Zielfoto! ${P[a].name} hauchdünn vor ${P[b].name}!`:`${P[a].name} gewinnt mit ${lens(m)} Vorsprung!`);fanfare()}
+    if(!finShown&&f[lead]>=race.dist){finShown=true;DEV.buzz(!!(race.slots[sim.order[0]]&&race.slots[sim.order[0]].kind==="P"&&race.slots[sim.order[0]].entry));const a=sim.order[0],b=sim.order[1],m=sim.fin[b]-sim.fin[a];say(m<.04?`Zielfoto! ${P[a].name} hauchdünn vor ${P[b].name}!`:`${P[a].name} gewinnt mit ${lens(m)} Vorsprung!`);fanfare()}
   }
   function loop(ts){
     if(st.stop)return;
@@ -11843,7 +11908,8 @@ function vBuero(){
   const bank=`<dl class="kv"><dt>Kredit</dt><dd>${dm(S.debt)}</dd><dt>Kreditrahmen</dt><dd>${dm(lim)}</dd><dt>Zinsen</dt><dd>1,5 % pro Woche</dd></dl>
     <div class="row">${[500,1000,2500].map(a=>`<button class="btn sm" data-act="loan" data-a="${a}" ${S.debt+a>lim?"disabled":""}>+${dm(a)}</button>`).join("")}${[500,1000,S.debt].filter((a,i,arr)=>a>0&&arr.indexOf(a)===i).map(a=>`<button class="btn sm" data-act="repay" data-a="${a}" ${S.cash<a||S.debt<=0?"disabled":""}>Tilgen ${dm(a)}</button>`).join("")}</div>`;
   return win("Büro",`<h4>Personal</h4><div class="grid">${staff}</div><h4>Sponsor</h4>${sp}<h4>Bank</h4>${bank}
-    <h4>Spiel</h4><div class="row"><button class="btn sm" data-act="sound">Ton: ${S.sound?"an":"aus"}</button><button class="btn sm" data-act="newgame">Neues Spiel</button><button class="btn sm" data-act="wipe">Daten auf diesem Gerät löschen</button></div>
+    <h4>Spielstände</h4>${vSlots()}
+    <h4>Spiel</h4><div class="row"><button class="btn sm" data-act="sound">Ton: ${S.sound?"an":"aus"}</button><button class="btn sm" data-act="vibe">Vibration: ${S.vibe===false?"aus":"an"}</button><button class="btn sm" data-act="newgame">Neues Spiel</button><button class="btn sm" data-act="wipe">Daten auf diesem Gerät löschen</button></div>
     <h4>Datenschutz</h4>${privacyText()}`);
 }
 function vChronik(){return win("Chronik",`<div class="log">${S.log.map(l=>`<div><b>${l.t}</b>${esc(l.m)}</div>`).join("")}</div>`)}
