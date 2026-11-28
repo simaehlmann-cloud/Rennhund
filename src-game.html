@@ -10785,17 +10785,25 @@ function dogById(id){
   return null;
 }
 
+/* Schwierigkeitsstufen */
+const DIFF={
+  leicht:{n:"Leicht",cash:6000,dog:[41,44],riv:-4,book:.93,combo:.86,soapMin:12,comp:1,desc:"6.000 DM Start, schwächere Rivalen, großzügige Quoten. Eingeseift wird nur in D4 und D5, mit vollem Marktwert."},
+  normal:{n:"Normal",cash:4000,dog:[37,40],riv:0,book:.85,combo:.78,soapMin:9,comp:.9,desc:"4.000 DM Start. In allen D-Ligen wird der Letzte eingeseift, mit 90 % des Marktwerts."},
+  schwer:{n:"Schwer",cash:2500,dog:[34,37],riv:3,book:.8,combo:.72,soapMin:9,comp:.75,desc:"2.500 DM Start, stärkere Rivalen, knappe Quoten. Eingeseift wird in allen D-Ligen, mit nur 75 % des Marktwerts."}
+};
+const DF=()=>DIFF[(S&&S.diff)||"normal"];
+function rivDog(t,style){const o=DF().riv;return genDog(LIG[t].lo+o,LIG[t].hi+o,style)}
 function newPlayer(name,i){
-  const starter=genDog(37,40,"ausgewogen"); starter.age=3; starter.pot=67; starter.name=STARTERS[i%4]; starter.sex="H"; starter.form=55;
+  const starter=genDog(DF().dog[0],DF().dog[1],"ausgewogen"); starter.age=3; starter.pot=67; starter.name=STARTERS[i%4]; starter.sex="H"; starter.form=55;
   starter.value=starter.lastValue=value(starter);
   const sn={}; for(const k in STAFFNAMES)sn[k]=STAFFNAMES[k].map(n=>n);
-  return {name,kennel:name,cash:4000,debt:0,league:BOTTOM,dogs:[starter],staff:{trainer:0,pfleger:0,vet:0},staffNames:sn,sponsor:null,offers:[],
+  return {name,kennel:name,cash:DF().cash,debt:0,league:BOTTOM,dogs:[starter],staff:{trainer:0,pfleger:0,vet:0},staffNames:sn,sponsor:null,offers:[],
     pts:0,seasonStats:freshStats(),history:[],bets:[],sellSel:null,over:false};
 }
-function newGame(names){
+function newGame(names,diff){
   names=(names&&names.length?names:["Dein Zwinger"]).slice(0,4);
   S={v:3,nextId:0,season:1,week:1,rivals:[],market:[],studs:[],races:[],log:[],lots:[],players:[],cur:0,phase:"plan",
-     view:"zwinger",raceTab:BOTTOM,tabTab:3,sound:true,pyr:true};
+     view:"zwinger",raceTab:BOTTOM,tabTab:3,sound:true,pyr:true,diff:DIFF[diff]?diff:"normal"};
   bind();
   names.forEach((n,i)=>S.players.push(newPlayer(n,i)));
   const n=names.length;
@@ -10821,7 +10829,7 @@ function makeRival(t,used){
   else{let g=0;do{name=pick(PREF)+" "+pick(TOWNS2);g++}while(used.has(name)&&g<200);owner=pick(FIRSTN)+" "+pick(LASTN);style=pick(["tempo","ausdauer","start","ausgewogen"]);quote=pick(STABLES)[3]}
   used.add(name);
   const r={id:"r"+nid(),name,owner,style,quote,league:t,pts:0,dogs:[]};
-  for(let k=0;k<2;k++){const d=genDog(LIG[t].lo,LIG[t].hi,style);d.hist=fakeHist(d,t);r.dogs.push(d)}
+  for(let k=0;k<2;k++){const d=rivDog(t,style);d.hist=fakeHist(d,t);r.dogs.push(d)}
   return r;
 }
 function fillRivals(){
@@ -10974,11 +10982,11 @@ function runSim(dogs,dist,cond,o={}){
 }
 function comboOdds(race,arr){
   // Harville-Formel aus den Siegchancen des Buchmachers
-  const wp=race.wp||race.odds.map(o=>.85/o.w);
+  const wp=race.wp||race.odds.map(o=>DF().book/o.w);
   const sum=wp.reduce((a,b)=>a+b,0), q=wp.map(x=>x/sum);
   let p=1, used=0;
   for(const i of arr){p*=q[i]/Math.max(.02,1-used);used+=q[i]}
-  return clamp(Math.round(.78/Math.max(p,1e-4)*10)/10,2,arr.length===2?250:999);
+  return clamp(Math.round(DF().combo/Math.max(p,1e-4)*10)/10,2,arr.length===2?250:999);
 }
 function computeOdds(race){
   const P=participants(race);
@@ -10991,7 +10999,8 @@ function computeOdds(race){
     const k2=o[0]+"-"+o[1], k3=k2+"-"+o[2]; ex[k2]=(ex[k2]||0)+1; tr[k3]=(tr[k3]||0)+1;
   }
   race.wp=win.map(w=>(w+.5)/(N+3)); race.N=N;
-  race.odds=P.map((d,i)=>({w:clamp(Math.round(.85/Math.max(win[i]/N,.012)*10)/10,1.2,70),p:clamp(Math.round(.85/Math.max(plc[i]/N,.03)*10)/10,1.05,30)}));
+  const bk=DF().book;
+  race.odds=P.map((d,i)=>({w:clamp(Math.round(bk/Math.max(win[i]/N,.012)*10)/10,1.2,70),p:clamp(Math.round(bk/Math.max(plc[i]/N,.03)*10)/10,1.05,30)}));
 }
 
 /* ============ Rennergebnis ============ */
@@ -11029,16 +11038,17 @@ function applyRace(race,sim){
     }
   });
   // Liga D: der Letzte wird eingeseift
-  if(LIG[race.league].li===3){
+  if(LIG[race.league].li===3&&race.league>=DF().soapMin){
     const lb=sim.order[sim.order.length-1], d=P[lb], s=race.slots[lb];
     race.result.soaped=lb;
     if(s.kind==="P"&&s.entry){
-      const pp=S.players[s.pid]; const comp=Math.round(value(d)*.9/10)*10;
+      const pp=S.players[s.pid]; const comp=Math.round(value(d)*DF().comp/10)*10;
       pp.dogs=pp.dogs.filter(x=>x!==d); pp.cash+=comp;
       msgs.push(`${pfx(s.pid)}${d.name} kam als Letzter ins Ziel und wurde eingeseift. Die Rennleitung zahlt ${dm(comp)} Entschädigung.`);
     } else if(s.kind==="R"){
       const r=rivalById(s.rid); r.dogs=r.dogs.filter(x=>x!==d);
-      const nd=genDog(LIG[r.league].lo,LIG[r.league].hi,r.style); nd.hist=fakeHist(nd,r.league); nd.ran=wk(); r.dogs.push(nd);
+      const nd=rivDog(r.league,r.style); nd.hist=fakeHist(nd,r.league); nd.ran=wk(); r.dogs.push(nd);
+      for(const rc of S.races)if(!rc.done)for(const sl of rc.slots)if(sl.dogId===d.id){sl.dogId=nd.id;nd.ran=0}
       msgs.push(`${d.name} (${r.name}) kam als Letzter ins Ziel und wurde eingeseift.`);
     } else msgs.push(`Der Gaststarter ${d.name} kam als Letzter ins Ziel und wurde eingeseift.`);
   }
@@ -11208,9 +11218,9 @@ function endSeason(){
     for(const d of r.dogs){d.age++;if(d.age>=6)for(const k of ["spd","sta","stt"])d[k]=Math.max(5,d[k]-rnd(1.5,4.5))}
     r.dogs=r.dogs.filter(d=>d.age<8&&rating(d)>LIG[r.league].lo-8);
     const L=LIG[r.league];
-    while(r.dogs.length<2){const d=genDog(L.lo,L.hi,r.style);d.age=ri(2,3);d.hist=fakeHist(d,r.league);r.dogs.push(d)}
+    while(r.dogs.length<2){const d=rivDog(r.league,r.style);d.age=ri(2,3);d.hist=fakeHist(d,r.league);r.dogs.push(d)}
     r.dogs.sort((a,b)=>rating(a)-rating(b));
-    if(rating(r.dogs[0])<L.lo){const d=genDog(L.lo,L.hi,r.style);d.age=2;d.hist=fakeHist(d,r.league);r.dogs[0]=d}
+    if(rating(r.dogs[0])<L.lo+DF().riv){const d=rivDog(r.league,r.style);d.age=2;d.hist=fakeHist(d,r.league);r.dogs[0]=d}
   }
   S.season++; S.week=1;
   refreshStuds();
@@ -11491,15 +11501,18 @@ function openSetup(){
   const def=S&&S.players?S.players.map(p=>p.kennel).filter(n=>n!=="Dein Zwinger"):[];
   openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Neues Spiel</h3></div><form class="wbody" id="setupForm">
     <p>Bis zu vier Spieler teilen sich ein Gerät und ziehen nacheinander. Jeder hat einen eigenen Zwinger, eigenes Geld und eigene Hunde. Alle starten ganz unten in Liga D5.</p>
+    <div class="row"><label for="spD">Schwierigkeit</label><select id="spD">${Object.keys(DIFF).map(k=>`<option value="${k}" ${k===((S&&S.diff)||"normal")?"selected":""}>${DIFF[k].n}</option>`).join("")}</select></div>
+    <p class="small muted" id="spDdesc"></p>
     <div class="row"><label for="spN">Spieler</label><select id="spN">${[1,2,3,4].map(n=>`<option value="${n}" ${n===Math.max(1,def.length)?"selected":""}>${n}</option>`).join("")}</select></div>
     ${[0,1,2,3].map(i=>`<div class="row" data-sp="${i}"><label for="spName${i}" style="width:90px">Zwinger ${i+1}</label><input type="text" id="spName${i}" maxlength="26" value="${esc(def[i]||["Zwinger Nord","Zwinger Süd","Zwinger Ost","Zwinger West"][i])}"></div>`).join("")}
     <p class="small muted">Der Spielstand bleibt nur in diesem Browser auf diesem Gerät. Nichts wird an einen Server geschickt.</p>
     <div class="row"><button class="btn def" type="submit">Spiel starten</button><button class="btn" type="button" data-act="close">Abbrechen</button></div></form></section>`);
   const upd=()=>{const n=+$("spN").value;document.querySelectorAll("[data-sp]").forEach(el=>el.hidden=+el.dataset.sp>=n)};
   $("spN").addEventListener("change",upd); upd();
+  const updD=()=>{$("spDdesc").textContent=DIFF[$("spD").value].desc}; $("spD").addEventListener("change",updD); updD();
   $("setupForm").addEventListener("submit",e=>{e.preventDefault();const n=+$("spN").value;
     const names=[...Array(n).keys()].map(i=>$("spName"+i).value.trim()||`Zwinger ${i+1}`);
-    closeModal(); newGame(names); render(); if(isMulti())handover();});
+    const diff=$("spD").value; closeModal(); newGame(names,diff); render(); if(isMulti())handover();});
 }
 function openConfirm(title,text,okLabel,fn){
   openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>${esc(title)}</h3></div><div class="wbody">
@@ -11787,7 +11800,7 @@ function raceCard(race){
       <div class="row small"><span id="exq-${race.id}">${exqText(race)}</span><button class="btn sm" data-act="combo" data-r="${race.id}" data-t="Z">Zweierwette</button><button class="btn sm" data-act="combo" data-r="${race.id}" data-t="D">Dreierwette</button></div>
       ${canRun()?runRow:`<p class="small muted">Gelaufen wird am Renntag, wenn alle Spieler ihren Zug beendet haben.</p>`}`;
   const condTxt={gut:"Bahn gut",schwer:"Bahn schwer, Ausdauer zählt mehr",hart:"Bahn hart gefroren, schnell, Verletzungsgefahr"}[race.cond];
-  const soapNote=LIG[race.league].li===3&&!race.done?`<p class="small dn">Liga D: Der Letzte wird nach dem Rennen eingeseift. Der Besitzer bekommt 90 % des Marktwerts.</p>`:"";
+  const soapNote=LIG[race.league].li===3&&race.league>=DF().soapMin&&!race.done?`<p class="small dn">Liga D: Der Letzte wird nach dem Rennen eingeseift. Der Besitzer bekommt ${Math.round(DF().comp*100)} % des Marktwerts.</p>`:"";
   return `<section class="card"><div class="nm"><span>Rennen ${race.no}: ${esc(race.name)}</span>${race.done?'<span class="tag inv">gelaufen</span>':""}</div>
     <div class="row small"><span class="tag">${race.dist} m</span><span class="tag">${race.weather}</span><span>${condTxt}</span><span>Preisgeld ${dm(L.purse)}${mine?` · Startgeld ${dm(L.fee)}`:""}</span></div>
     <div class="tblwrap"><table>${rows}</table></div>${soapNote}${entry}${betRow}</section>`;
@@ -11810,7 +11823,7 @@ function vTabelle(){
   const hist=S.history.length?`<h4>Deine bisherigen Saisons</h4><div class="tblwrap"><table><thead><tr><th>Saison</th><th>Liga</th><th>Platz</th><th>Siege</th><th>Preisgeld</th><th>Wetten</th></tr></thead><tbody>${S.history.map(h=>`<tr><td>${1985+h.season}</td><td>${LIG[h.league].name}</td><td>${h.rank}.</td><td>${h.wins}</td><td class="num">${dm(h.prize)}</td><td class="num ${h.bets>=0?"up":"dn"}">${h.bets>=0?"+":""}${dm(h.bets)}</td></tr>`).join("")}</tbody></table></div>`:"";
   return win("Ligatabellen",`<p>Die Ligen bilden eine Pyramide: A1 und A2 oben, darunter B1 bis B3, C1 bis C4 und ganz unten D1 bis D5. Innerhalb eines Buchstabens ist die kleinere Zahl die bessere Bahn (C1 vor C4).</p>
     <p>Punkte pro Rennen: 8, 5, 3, 2, 1, 0. Nach Woche ${WEEKS} gilt: Platz 1 und 2 steigen in den nächsthöheren Buchstaben auf. Platz 3 wechselt eine Bahn nach oben, Platz 4 bleibt. Platz 5 und 6 wechseln eine Bahn nach unten, von der untersten Bahn eines Buchstabens geht es in den nächsten Buchstaben. Grün heißt hoch, rot heißt runter. Gaststarter sammeln keine Punkte.</p>
-    <p>In Liga D (D1 bis D5) wird nach jedem Rennen der Hund eingeseift, der als Letzter ins Ziel kommt. Sein Besitzer bekommt 90 % des Marktwerts als Entschädigung.</p>
+    <p>In Liga D (D1 bis D5) wird nach jedem Rennen der Hund eingeseift, der als Letzter ins Ziel kommt. Sein Besitzer bekommt ${Math.round(DF().comp*100)} % des Marktwerts als Entschädigung.${DF().soapMin>9?" Auf der Stufe Leicht gilt das nur in D4 und D5.":""}</p>
     ${ltabs}<div class="grid">${blocks}</div><h4>Rivalen in deiner Liga</h4><div class="grid">${rv}</div>${hist}`);
 }
 function vBuero(){
@@ -11840,8 +11853,9 @@ function vHilfe(){
   <p>Jeder Hund läuft höchstens ein Rennen pro Woche. Für Plätze 1 bis 5 gibt es Preisgeld, und deine Punkte zählen für die Ligatabelle. Die Ligen bilden eine Pyramide von D5 ganz unten bis A1 ganz oben. Wer Erster oder Zweiter wird, steigt in den nächsthöheren Buchstaben auf. Die übrigen Plätze entscheiden, ob du innerhalb des Buchstabens die Bahn wechselst. Weiter oben gibt es mehr Preisgeld und stärkere Gegner.</p>
   <p>Wetten kannst du auf jedes Rennen jeder Liga, auch ohne eigenen Hund: Sieg, Platz (Rang 1 oder 2), Zweierwette und Dreierwette. Die Quoten setzt der Buchmacher. Er schätzt gut, aber nicht perfekt. Die Formzeile zeigt die letzten Platzierungen.</p>
   <p>Im Auktionshaus kommen jede Woche drei Hunde unter den Hammer. Du bietest live gegen die Rivalen. Dort kannst du auch eigene Hunde einliefern, mit oder ohne Mindestpreis. Oft bringt das mehr als der Händler, aber nicht immer.</p>
-  <p>Im Büro stellst du Personal ein, unterschreibst einen Sponsorvertrag und nimmst Kredit auf. In der Zucht kreuzt du eine Hündin mit einem Rüden. Hunde altern jede Saison, ab 6 Jahren lassen sie nach, mit 9 gehen sie in Rente. Achtung in Liga D (D1 bis D5): Wer in einem Rennen Letzter wird, wird sofort eingeseift. Die Rennleitung zahlt 90 % des Marktwerts als Entschädigung. Meldet dort also nur Hunde, die mithalten können.</p>
+  <p>Im Büro stellst du Personal ein, unterschreibst einen Sponsorvertrag und nimmst Kredit auf. In der Zucht kreuzt du eine Hündin mit einem Rüden. Hunde altern jede Saison, ab 6 Jahren lassen sie nach, mit 9 gehen sie in Rente. Achtung in Liga D (D1 bis D5): Wer in einem Rennen Letzter wird, wird sofort eingeseift. Die Rennleitung zahlt eine Entschädigung nahe am Marktwert, je nach Schwierigkeit. Meldet dort also nur Hunde, die mithalten können.</p>
   <p>Mehrspieler: Unter Büro, „Neues Spiel“ wählst du 1 bis 4 Spieler an einem Gerät. Jede Woche plant erst jeder Spieler seinen Zug (Training, Meldungen, Wetten, Käufe), dann laufen am Renntag alle Rennen gemeinsam. In der Auktion bieten alle Spieler gegeneinander und gegen die Rivalen.</p>
+  <p>Schwierigkeit (beim Spielstart wählbar): ${Object.values(DIFF).map(x=>`<b>${x.n}</b>: ${x.desc}`).join(" ")}</p>
   <p>Tausch: Hunde und ganze Spielstände wandern per QR-Code von Gerät zu Gerät, ganz ohne Server.</p>
   <h4>Datenschutz</h4>${privacyText()}
   <h4>Lizenzen</h4><p class="small">jsQR (Cosmo Wolfe), QR-Erkennung, Apache License 2.0. QR-Erzeugung nach der QR Code generator library von Project Nayuki, MIT License. Schriften VT323 (Peter Hull) und Silkscreen (Jason Kottke), SIL Open Font License 1.1.</p>
@@ -11862,7 +11876,7 @@ function side(){
   const plist=isMulti()?win("Spieler",`<div class="tblwrap"><table><tbody>${S.players.map((p,i)=>`<tr class="${i===S.cur&&S.phase==="plan"?"me":""}"><td>${i===S.cur&&S.phase==="plan"?"▶ ":""}${esc(p.kennel)}</td><td>${p.over?"Konkurs":LIG[p.league].short}</td><td class="num">${p.pts} P</td><td class="num">${dm(p.cash)}</td></tr>`).join("")}</tbody></table></div>
     <p class="small muted">${S.phase==="plan"?"Planungsphase: einer nach dem anderen.":"Renntag: alle Rennen dürfen laufen."}</p>`):"";
   return plist+win(isMulti()?`Kasse · ${esc(S.kennel)}`:"Kasse",`<div class="cash ${S.cash<0?"neg":""}">${dm(S.cash)}</div>
-    <dl class="kv"><dt>Saison</dt><dd>${1985+S.season}, Woche ${S.week}/${WEEKS}</dd><dt>Liga</dt><dd>${LIG[S.league].name}, Platz ${myRank}</dd><dt>Punkte</dt><dd>${S.pts}</dd>
+    <dl class="kv"><dt>Saison</dt><dd>${1985+S.season}, Woche ${S.week}/${WEEKS}</dd><dt>Stufe</dt><dd>${DF().n}</dd><dt>Liga</dt><dd>${LIG[S.league].name}, Platz ${myRank}</dd><dt>Punkte</dt><dd>${S.pts}</dd>
     <dt>Hunde</dt><dd>${S.dogs.length}/${KENNEL_MAX}</dd>${S.debt?`<dt>Kredit</dt><dd class="dn">${dm(S.debt)}</dd>`:""}
     <dt>Kosten Woche</dt><dd>${upkeep+wages+tc?"−":""}${dm(upkeep+wages+tc)}</dd>${sp}</dl>
     <h4>Deine Liga diese Woche</h4>${entries}
