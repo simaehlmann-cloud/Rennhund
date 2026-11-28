@@ -1,0 +1,12 @@
+name: Xcode-Probe (temporär)
+on: workflow_dispatch
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-27, macos-26, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: ls /Applications | grep -i '^Xcode'; sw_vers

@@ -10872,7 +10872,7 @@ function newPlayer(name,i){
 function newGame(names,diff){
   names=(names&&names.length?names:["Dein Zwinger"]).slice(0,4);
   S={v:3,nextId:0,season:1,week:1,rivals:[],market:[],studs:[],races:[],log:[],lots:[],players:[],cur:0,phase:"plan",
-     view:"zwinger",raceTab:BOTTOM,tabTab:3,sound:true,pyr:true,diff:DIFF[diff]?diff:"normal"};
+     view:"zwinger",raceTab:BOTTOM,tabTab:3,sound:true,pyr:true,tut:0,diff:DIFF[diff]?diff:"normal"};
   bind();
   names.forEach((n,i)=>S.players.push(newPlayer(n,i)));
   const n=names.length;
@@ -11452,7 +11452,9 @@ const ACT={
   newgame(){openSetup()},
   close(){closeModal();render()},
   skip(){if(modalState&&modalState.anim)modalState.anim.skip=true},
-  help(){S.view="hilfe";render()}
+  help(){S.view="hilfe";render()},
+  tutoff(){S.tut=99;save();render()},
+  tutskip(){S.tut++;save();render()}
 };
 Object.assign(ACT,XACT,SACT);
 function inRaceEntry(id){return S.races.some(r=>!r.done&&r.slots.some(s=>s.entry===id))}
@@ -11952,6 +11954,22 @@ function vHilfe(){
   <h4>Lizenzen</h4><p class="small">jsQR (Cosmo Wolfe), QR-Erkennung, Apache License 2.0. QR-Erzeugung nach der QR Code generator library von Project Nayuki, MIT License. Schriften VT323 (Peter Hull) und Silkscreen (Jason Kottke), SIL Open Font License 1.1.</p>
   <div class="row"><button class="btn def" data-act="nav" data-v="zwinger">Los geht’s</button></div>`);
 }
+/* ============ Einführung in der ersten Woche ============ */
+const TUT=[
+  {t:"Training planen",x:"Jeder Hund hat Tempo, Ausdauer und Antritt. Stell unter Training ein Programm ein, zum Beispiel Sprint. Training kostet Geld und macht müde.",v:"training",ok:()=>S.dogs.some(d=>d.train&&d.train!=="ruhe")},
+  {t:"Zum Rennen melden",x:"Unter Rennen meldest du deine Hündin für eines der zwei Rennen deiner Liga D5. Das Startgeld ist klein, das Preisgeld lohnt sich.",v:"rennen",ok:()=>S.races.some(r=>r.slots.some(s=>s.kind==="P"&&s.pid===S.cur&&s.entry))},
+  {t:"Eine kleine Wette",x:"Du kannst auf jedes Rennen wetten, auch in anderen Ligen. Sieg heißt Platz 1, Platz heißt Rang 1 oder 2. Fang klein an, 10 DM reichen.",v:"rennen",ok:()=>S.bets.length>0},
+  {t:"Rennen ansehen",x:"Drück bei einem Rennen auf „Rennen ansehen“. Achtung, in den D-Ligen wird der Letzte eingeseift: Der Hund ist weg, du bekommst einen Teil seines Werts.",v:"rennen",ok:()=>S.races.some(r=>r.done)},
+  {t:"Woche beenden",x:"Mit „Woche beenden“ laufen alle übrigen Rennen, Training wirkt und Kosten werden abgebucht. Eine Saison hat 12 Wochen, die Besten steigen auf.",v:null,ok:()=>S.week>1||S.season>1}
+];
+function tutCard(){
+  if(S.tut==null||S.tut>=TUT.length)return "";
+  while(S.tut<TUT.length&&TUT[S.tut].ok())S.tut++;
+  if(S.tut>=TUT.length){S.tut=99;save();return win("Einführung",`<p>Geschafft! Du kennst jetzt die Grundlagen. Alles Weitere steht unter Hilfe: Zucht, Auktionen, Personal, Sponsoren und die Ligapyramide.</p><div class="row"><button class="btn sm" data-act="tutoff">Schließen</button></div>`)}
+  const st=TUT[S.tut];
+  return win(`Einführung · Schritt ${S.tut+1} von ${TUT.length}`,`<h4>${st.t}</h4><p>${st.x}</p>
+    <div class="row">${st.v&&S.view!==st.v?`<button class="btn sm def" data-act="nav" data-v="${st.v}">Dorthin</button>`:""}${S.tut===2?`<button class="btn sm" data-act="tutskip">Ohne Wette weiter</button>`:""}<button class="btn sm" data-act="tutoff">Einführung beenden</button></div>`);
+}
 function side(){
   const upkeep=S.dogs.length*40, wages=Object.keys(S.staff).reduce((a,k)=>a+STAFF[k].tiers[S.staff[k]].w,0);
   const tc=S.dogs.reduce((a,d)=>a+(d.age>=2&&!d.inj?PROGS[d.preg?"ruhe":d.train].cost:0),0);
@@ -11979,7 +11997,7 @@ function render(){
     VIEWS.map(([k,n])=>`<button data-act="nav" data-v="${k}" aria-current="${S.view===k}">${n}</button>`).join("")+
     (isMulti()?`<span class="logo" style="margin-left:auto">${S.phase==="plan"?"▶ "+esc(S.kennel):"Renntag"}</span>`:"");
   const v={zwinger:vZwinger,training:vTraining,markt:vMarkt,zucht:vZucht,auktion:vAuktion,rennen:vRennen,tabelle:vTabelle,tausch:vTausch,buero:vBuero,chronik:vChronik,hilfe:vHilfe}[S.view]||vZwinger;
-  $("main").innerHTML=v();
+  $("main").innerHTML=tutCard()+v();
   const myRank=table(S.league).findIndex(t=>t.me)+1;
   const mBtn=!isMulti()?`<button class="btn def" data-act="endweek" ${S.over?"disabled":""}>Woche ▸</button>`
     :S.phase==="plan"?`<button class="btn def" data-act="endturn">Zug beenden ▸</button>`:`<button class="btn def" data-act="endweek">Woche ▸</button>`;
