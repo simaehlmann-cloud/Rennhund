@@ -1,7 +1,7 @@
 # Rennhund
 
 Windhund-Manager im Stil der 80er: Du führst ab 1986 einen kleinen Zwinger, trainierst Hunde, meldest sie zu Rennen,
-wettest in D-Mark, ersteigerst Hunde im Auktionshaus, züchtest und steigst durch drei Ligen auf.
+wettest in D-Mark, ersteigerst Hunde im Auktionshaus, züchtest und steigst durch 14 Staffeln von D5 bis A1 auf.
 Allein oder mit bis zu vier Spielern abwechselnd an einem Gerät.
 Das Spiel ist eine einzelne HTML-Datei und läuft ohne Server, komplett offline.
 

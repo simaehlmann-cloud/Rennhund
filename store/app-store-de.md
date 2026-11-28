@@ -9,10 +9,10 @@ Rennhund
 Windhund-Manager wie anno 1986
 
 ## Werbetext / Promotional Text (max. 170)
-Zwinger übernehmen, Hunde trainieren, auf Sieg wetten, im Auktionshaus mitbieten und Saison für Saison aufsteigen. Ganz in Grau, ganz in D-Mark.
+Zwinger übernehmen, Hunde trainieren, auf Sieg wetten, im Auktionshaus mitbieten und Staffel für Staffel aufsteigen. Ganz in Grau, ganz in D-Mark.
 
 ## Beschreibung (max. 4000)
-1986. Du hast eine Hündin, 4.000 D-Mark und einen leeren Zwinger in der 3. Liga. Der Rest liegt an dir.
+1986. Du hast eine Hündin, 4.000 D-Mark und einen leeren Zwinger in der untersten Staffel D5. Der Rest liegt an dir.
 
 Rennhund ist ein Manager-Spiel im Stil der 16-Bit-Heimcomputer: grauer Desktop, Fenster mit Streifen-Titelleiste, Pixel-Rennbahn.
 
@@ -22,7 +22,7 @@ Rennhund ist ein Manager-Spiel im Stil der 16-Bit-Heimcomputer: grauer Desktop, 
 • MARKT UND AUKTION: Hunde kaufen, verkaufen oder im Auktionshaus gegen die Konkurrenz bieten.
 • ZUCHT: Hündin decken lassen, Welpen großziehen und auf das große Talent hoffen.
 • PERSONAL UND SPONSOREN: Trainer, Pfleger und Tierarzt einstellen, Sponsorverträge mit Saisonzielen abschließen.
-• DREI LIGEN: 17 Rivalenställe mit eigenen Köpfen. Auf- und Abstieg am Saisonende.
+• LIGAPYRAMIDE: 14 Staffeln von D5 bis A1 mit rund 80 Rivalenställen. Auf- und Abstieg am Saisonende, und ganz unten wird der Letzte eingeseift.
 • MEHRSPIELER: Bis zu vier Spieler teilen sich ein Gerät und ziehen nacheinander, jeder mit eigenem Zwinger.
 • SPIELSTAND MITNEHMEN: per QR-Code von Gerät zu Gerät, ganz ohne Konto und ohne Server.
 
