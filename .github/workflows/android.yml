@@ -40,6 +40,12 @@ jobs:
           npm run build
           npx cap sync android
 
+      # Bewusst vor dem Android-Build: Ein Fehler im Spiel fällt auf, bevor eine APK entsteht.
+      - name: Spieltest (mehrere Saisons, alle Schwierigkeitsgrade, 1/2/4 Spieler)
+        run: |
+          npx playwright install --with-deps chromium
+          npm test
+
       - name: Java einrichten
         uses: actions/setup-java@v5
         with:
