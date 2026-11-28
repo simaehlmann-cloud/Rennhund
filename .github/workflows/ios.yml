@@ -9,11 +9,17 @@ on:
     branches: [main]
   workflow_dispatch:
 
+defaults:
+  run:
+    # pipefail: ein Fehler vor „| tail“ lässt den Schritt scheitern
+    shell: bash -eo pipefail {0}
+
 jobs:
   build:
     # Festgepinnt, nicht macos-latest: "latest" wandert ohne Vorwarnung auf
-    # eine neue Xcode-Fassung.
-    runs-on: macos-26
+    # eine neue Xcode-Fassung. Sobald GitHub einen macos-27-Läufer anbietet,
+    # genügt die Repository-Variable IOS_RUNNER=macos-27 (Settings -> Variables).
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-26' }}
 
     env:
       APP_ID: de.rennhund.app
@@ -34,8 +40,13 @@ jobs:
         run: |
           set -e
           ls /Applications | grep -i '^Xcode' || true
-          APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          [ -n "$APP" ] || { echo "Kein Xcode 26 auf diesem Läufer gefunden."; exit 1; }
+          # Ziel ist Xcode 27. Solange der Läufer es nicht hat, das neueste 26.
+          APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$APP" ]; then
+            echo "::notice::Xcode 27 ist auf diesem GitHub-Läufer noch nicht installiert – nehme das neueste Xcode 26."
+            APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          fi
+          [ -n "$APP" ] || { echo "Weder Xcode 27 noch 26 auf diesem Läufer gefunden."; exit 1; }
           sudo xcode-select -switch "$APP"
           xcodebuild -version
 

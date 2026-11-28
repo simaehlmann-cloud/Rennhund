@@ -24,7 +24,9 @@ web/                   Manifest, Service Worker, Web-Icons, Datenschutz/Impressu
 assets/                Quellbilder für App-Icons und Splash (@capacitor/assets)
 android/               Android-Projekt (Android Studio / Gradle)
 ios/                   iOS-Projekt (Xcode, Swift Package Manager)
-store/                 Texte für App Store und Google Play
+store/                 Texte für App Store und Google Play, store/screenshots/ fertige Store-Bilder
+tests/smoketest.mjs    Automatischer Spieltest: spielt 3 Saisons in 3 Schwierigkeiten durch
+tools/store-screenshots.mjs  Erzeugt die Store-Bilder (iPhone 6,9", iPad 13", Android, Feature-Grafik)
 docs/                  Schritt-für-Schritt: iOS App Store, Google Play
 ```
 
@@ -61,6 +63,10 @@ Google Play: [docs/GOOGLE-PLAY.md](docs/GOOGLE-PLAY.md).
 
 Mit Mac geht es auch lokal: `npm run ios:open` öffnet das Projekt in Xcode.
 
+Xcode: Der Workflow nimmt automatisch Xcode 27, sobald es auf dem Läufer installiert ist, sonst das
+neueste Xcode 26. Bietet GitHub einen `macos-27`-Läufer an, genügt die Repository-Variable
+`IOS_RUNNER=macos-27` (*Settings → Secrets and variables → Actions → Variables*).
+
 ### Browser-Version (GitHub Pages)
 
 Der Workflow **Browser-Version (GitHub Pages)** veröffentlicht `www/` samt Datenschutz, Impressum und Lizenzen.
@@ -70,6 +76,13 @@ Einmalig nötig: *Settings → Pages → Source: GitHub Actions*.
 
 Neue Spielversion als `src-game.html` ablegen, dann `npm run sync`. Das baut `www/` neu und kopiert es
 in beide App-Projekte. Für den Store die Versionsnummer erhöhen (siehe Doku).
+
+## Testen und Store-Bilder
+
+```bash
+npm test               # Spieltest, läuft auch vor jedem Android-Build in CI
+npm run screenshots    # Store-Bilder neu erzeugen (store/screenshots/)
+```
 
 ## Icons neu erzeugen
 
@@ -82,5 +95,7 @@ npm run icons
 
 - Capacitor 8, Android minSdk 24 (Android 7) / targetSdk 36, iOS 15+
 - App-ID: `de.rennhund.app` (vor dem ersten Store-Upload noch änderbar, danach nicht mehr)
-- Spielstand: `localStorage` im WebView (Schlüssel `bahnfieber-v2`), bleibt bei App-Updates erhalten
+- Spielstand: `localStorage` im WebView (Schlüssel `bahnfieber-v2`), in der App zusätzlich als Datei
+  gesichert (`rennhund-spielstaende.json`), dazu 3 Speicherplätze im Büro
+- Einführung in der ersten Woche (abschaltbar), Bildschirm bleibt beim Rennen an, Vibration im Ziel (abschaltbar)
 - Keine Netzwerkzugriffe, keine Tracker, keine Werbung. Android-Berechtigungen: Internet (Capacitor-Standard, vom Spiel ungenutzt) und Kamera (nur für den QR-Austausch, optional)

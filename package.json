@@ -12,7 +12,8 @@
     "android:debug": "npm run sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run sync && cd android && ./gradlew bundleRelease",
     "ios:open": "npm run sync && npx cap open ios",
-    "test": "node tests/smoketest.mjs"
+    "test": "node tests/smoketest.mjs",
+    "screenshots": "npm run build && node tools/store-screenshots.mjs"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^8.0.1",

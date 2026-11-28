@@ -11967,7 +11967,7 @@ function tutCard(){
   while(S.tut<TUT.length&&TUT[S.tut].ok())S.tut++;
   if(S.tut>=TUT.length){S.tut=99;save();return win("Einführung",`<p>Geschafft! Du kennst jetzt die Grundlagen. Alles Weitere steht unter Hilfe: Zucht, Auktionen, Personal, Sponsoren und die Ligapyramide.</p><div class="row"><button class="btn sm" data-act="tutoff">Schließen</button></div>`)}
   const st=TUT[S.tut];
-  return win(`Einführung · Schritt ${S.tut+1} von ${TUT.length}`,`<h4>${st.t}</h4><p>${st.x}</p>
+  return win(`Einführung ${S.tut+1}/${TUT.length}`,`<h4>${st.t}</h4><p>${st.x}</p>
     <div class="row">${st.v&&S.view!==st.v?`<button class="btn sm def" data-act="nav" data-v="${st.v}">Dorthin</button>`:""}${S.tut===2?`<button class="btn sm" data-act="tutskip">Ohne Wette weiter</button>`:""}<button class="btn sm" data-act="tutoff">Einführung beenden</button></div>`);
 }
 function side(){
