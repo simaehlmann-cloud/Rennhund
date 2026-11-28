@@ -26,7 +26,31 @@ button,input,select{font:inherit;color:var(--ink)}
 .menubar button[aria-current="true"],.menubar button:hover{background:var(--ink);color:var(--win)}
 .menubar button:focus-visible{outline:2px dashed var(--ink);outline-offset:-4px}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start;padding-block:18px 40px;padding-left:max(16px, env(safe-area-inset-left,0px));padding-right:max(16px, env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
-@media (max-width:880px){.wrap{grid-template-columns:minmax(0,1fr)}.side{order:-1}}
+@media (max-width:880px){.wrap{grid-template-columns:minmax(0,1fr)}}
+/* Handy: Menü umbrechen statt seitlich scrollen, Kasse als feste Leiste unten */
+.mini{display:none}
+@media (max-width:880px){
+  .menubar{flex-wrap:wrap;overflow-x:visible;justify-content:center;row-gap:0;position:relative;top:0}
+  .menubar{padding-top:env(safe-area-inset-top,0px)}
+  .menubar .logo{width:100%;justify-content:center;padding:4px 0 0}
+  .menubar button{padding:6px 7px}
+  .mini{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;align-items:center;gap:10px;background:var(--win);border-top:2px solid var(--ink);
+    padding:6px max(12px, env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(12px, env(safe-area-inset-left,0px));font-size:18px;line-height:1.1}
+  .mini .mc{font-family:var(--f-head);font-weight:700;font-size:15px}
+  .mini .mc.neg{color:var(--alert)}
+  .mini .btn{margin-left:auto;white-space:nowrap}
+  .wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}
+select{max-width:100%}
+@media (max-width:880px){#toast{bottom:calc(env(safe-area-inset-bottom,0px) + 76px)!important}}
+/* Fingerbedienung: größere Tippflächen */
+@media (pointer:coarse){
+  .btn{min-height:38px;padding:4px 12px}
+  .btn.sm{min-height:34px;padding:2px 9px}
+  .tabs button{min-height:36px}
+  .menubar button{min-height:38px}
+  select,input[type=number],input[type=text]{min-height:36px}
+}
 .win{background:var(--win);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);min-width:0}
 .tbar{display:flex;align-items:center;gap:8px;height:26px;border-bottom:2px solid var(--ink);background:repeating-linear-gradient(var(--win) 0 2px, var(--ink) 2px 3px);padding:0 4px}
 .tbar .box{width:16px;height:16px;border:2px solid var(--ink);background:var(--win);flex:none}
@@ -93,6 +117,7 @@ canvas#track{width:100%;max-width:100%;aspect-ratio:320/180;image-rendering:pixe
 </style>
 
 <nav class="menubar" id="menubar" aria-label="Hauptmenü"></nav>
+<div class="mini" id="mini" aria-label="Kasse"></div>
 <main class="wrap">
   <div class="stack" id="main"></div>
   <aside class="stack side" id="side"></aside>
@@ -11955,6 +11980,10 @@ function render(){
     (isMulti()?`<span class="logo" style="margin-left:auto">${S.phase==="plan"?"▶ "+esc(S.kennel):"Renntag"}</span>`:"");
   const v={zwinger:vZwinger,training:vTraining,markt:vMarkt,zucht:vZucht,auktion:vAuktion,rennen:vRennen,tabelle:vTabelle,tausch:vTausch,buero:vBuero,chronik:vChronik,hilfe:vHilfe}[S.view]||vZwinger;
   $("main").innerHTML=v();
+  const myRank=table(S.league).findIndex(t=>t.me)+1;
+  const mBtn=!isMulti()?`<button class="btn def" data-act="endweek" ${S.over?"disabled":""}>Woche ▸</button>`
+    :S.phase==="plan"?`<button class="btn def" data-act="endturn">Zug beenden ▸</button>`:`<button class="btn def" data-act="endweek">Woche ▸</button>`;
+  $("mini").innerHTML=`<div><div class="mc ${S.cash<0?"neg":""}">${dm(S.cash)}</div><div class="small">${isMulti()?esc(S.kennel)+" · ":""}W${S.week}/${WEEKS} · ${LIG[S.league].short}, Pl. ${myRank}</div></div>${mBtn}`;
   $("side").innerHTML=side()+(S.sponsor||S.offers.length?win("Sponsor",S.sponsor?(()=>{const [a,b]=goalProg(S.sponsor.goal);return `<p class="small">${esc(S.sponsor.name)}: ${goalText(S.sponsor.goal)}</p><p class="small">Stand: ${S.sponsor.goal.type==="rank"?`Platz ${a}`:`${a} / ${b}`}</p>`})():`<p class="small">${S.offers.length} Angebote warten im <button class="btn sm" data-act="nav" data-v="buero">Büro</button>.</p>`):"");
 }
 
