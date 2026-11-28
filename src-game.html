@@ -10974,6 +10974,7 @@ function applyRace(race,sim){
     d.hist=(d.hist||[]).concat(pl+1).slice(-6);
     if(d.guest)return;
     d.starts++; if(pl===0)d.wins++; if(pl<3)d.places++;
+    d.sS=(d.sS||0)+1; d.sP=(d.sP||0)+pl+1; if(pl===0)d.sW=(d.sW||0)+1;
     d.fat=clamp(d.fat+12+race.dist/45,0,100);
     d.form=clamp(d.form+(pl===0?8:pl<3?3:pl>3?-3:0),5,95);
     d.ran=wk();
@@ -11103,6 +11104,10 @@ function table(lg){
   S.players.forEach((p,i)=>{if(p.league===lg&&!p.over)t.push({id:"P"+i,pid:i,name:p.kennel,owner:isMulti()?`Spieler ${i+1}`:"Du",pts:p.pts,me:i===S.cur,human:true})});
   return t.sort((a,b)=>b.pts-a.pts||(a.human?-1:b.human?1:0));
 }
+/* Wer in der 3. Liga eine ganze Saison hinterherläuft, wird „eingeseift“:
+   mindestens 4 Starts, kein Sieg, im Schnitt Platz 4,5 oder schlechter. */
+function soapRisk(d){return (d.sS||0)>=2&&!d.sW&&d.sP/d.sS>=4.5}
+function soaped(d){return (d.sS||0)>=4&&!d.sW&&d.sP/d.sS>=4.5}
 function endSeason(){
   const rep=[];
   const tabs={1:table(1),2:table(2),3:table(3)};
@@ -11127,6 +11132,7 @@ function endSeason(){
     if(lg<3)t.slice(-2).forEach(e=>moves.push([e,lg+1]));
   }
   const oldLg={}; S.players.forEach((p,i)=>oldLg[i]=p.league);
+  const rivOld={}; S.rivals.forEach(r=>rivOld[r.id]=r.league);
   for(const [e,to] of moves){
     if(e.human)S.players[e.pid].league=to;
     else rivalById(e.id).league=to;
@@ -11137,7 +11143,14 @@ function endSeason(){
     if(S.league>oldLg[pid])rep.push(`${pfx(pid)}Abstieg. Nächste Saison in der ${LIG[S.league].name}.`);
     const ss=S.seasonStats;
     S.history.push({season:S.season,league:oldLg[pid],rank:ranks[pid],prize:ss.prize,wins:ss.wins,bets:ss.betOut-ss.betIn});
+    if(oldLg[pid]===3)for(const d of S.dogs.slice()){
+      if(!soaped(d))continue;
+      const comp=Math.round(d.value*.9/10)*10;
+      S.dogs=S.dogs.filter(x=>x!==d); S.cash+=comp;
+      rep.push(`${pfx(pid)}${d.name} wurde nach ${d.sS} Starts ohne Sieg (Schnitt Platz ${(d.sP/d.sS).toFixed(1).replace(".",",")}) eingeseift. Die Rennleitung zahlt ${dm(comp)} Entschädigung.`);
+    }
     for(const d of S.dogs.slice()){
+      d.sS=d.sP=d.sW=0;
       d.age++;
       if(d.age>=6)for(const k of ["spd","sta","stt"])d[k]=Math.max(5,d[k]-rnd(1.5,4.5));
       if(d.age>=6)d.pot=Math.max(20,d.pot-3);
@@ -11149,6 +11162,8 @@ function endSeason(){
   });
   for(const r of S.rivals){
     r.pts=0;
+    if(rivOld[r.id]===3){const n0=r.dogs.length;r.dogs=r.dogs.filter(d=>!soaped(d));if(r.dogs.length<n0)rep.push(`${r.name} musste ${n0-r.dogs.length===1?"einen Hund":(n0-r.dogs.length)+" Hunde"} einseifen lassen.`)}
+    for(const d of r.dogs)d.sS=d.sP=d.sW=0;
     for(const d of r.dogs){d.age++;if(d.age>=6)for(const k of ["spd","sta","stt"])d[k]=Math.max(5,d[k]-rnd(1.5,4.5))}
     r.dogs=r.dogs.filter(d=>d.age<8&&rating(d)>LIG[r.league].lo-8);
     const L=LIG[r.league];
@@ -11618,6 +11633,7 @@ function statusTags(d){
   if(d.ran===wk())t.push(`<span class="tag">lief diese Woche</span>`);
   if(inRaceEntry(d.id))t.push(`<span class="tag inv">gemeldet</span>`);
   if(!d.inj&&d.fat>70)t.push(`<span class="tag red">erschöpft</span>`);
+  if(S.dogs.includes(d)&&S.league===3&&soapRisk(d))t.push(`<span class="tag red" title="Kein Sieg, meist hinten: am Saisonende droht das Einseifen">Seifengefahr</span>`);
   return t.join(" ");
 }
 function dogCard(d,mode){
@@ -11747,7 +11763,7 @@ function vTabelle(){
   const rv=S.rivals.filter(r=>r.league===S.league).map(r=>`<div class="card"><div class="nm"><span>${esc(r.name)}</span><span class="small muted">${esc(r.owner)}</span></div><p class="small">${esc(r.quote)}</p>
     <div class="small">${r.dogs.map(d=>`${esc(d.name)} (${d.age} J., Form ${formStr(d.hist)})`).join("<br>")}</div></div>`).join("");
   const hist=S.history.length?`<h4>Deine bisherigen Saisons</h4><div class="tblwrap"><table><thead><tr><th>Saison</th><th>Liga</th><th>Platz</th><th>Siege</th><th>Preisgeld</th><th>Wetten</th></tr></thead><tbody>${S.history.map(h=>`<tr><td>${1985+h.season}</td><td>${LIG[h.league].name}</td><td>${h.rank}.</td><td>${h.wins}</td><td class="num">${dm(h.prize)}</td><td class="num ${h.bets>=0?"up":"dn"}">${h.bets>=0?"+":""}${dm(h.bets)}</td></tr>`).join("")}</tbody></table></div>`:"";
-  return win("Ligatabellen",`<p>Punkte pro Rennen: 8, 5, 3, 2, 1, 0. Nach Woche ${WEEKS} steigen die besten zwei auf (grün) und die letzten zwei ab (rot). Gaststarter sammeln keine Punkte. Wer selten meldet, sammelt wenig.</p>
+  return win("Ligatabellen",`<p>Punkte pro Rennen: 8, 5, 3, 2, 1, 0. Nach Woche ${WEEKS} steigen die besten zwei auf (grün) und die letzten zwei ab (rot). Gaststarter sammeln keine Punkte. Wer selten meldet, sammelt wenig. In der 3. Liga werden am Saisonende alle Hunde eingeseift, die mindestens 4 Mal gestartet sind, nie gewonnen haben und im Schnitt Platz 4,5 oder schlechter belegt haben. Dafür gibt es 90 % des Marktwerts als Entschädigung.</p>
     <div class="grid">${blocks}</div><h4>Rivalen in deiner Liga</h4><div class="grid">${rv}</div>${hist}`);
 }
 function vBuero(){
@@ -11777,7 +11793,7 @@ function vHilfe(){
   <p>Jeder Hund läuft höchstens ein Rennen pro Woche. Für Plätze 1 bis 5 gibt es Preisgeld, und deine Punkte zählen für die Ligatabelle. Die besten zwei steigen auf, mit höherem Preisgeld und stärkeren Gegnern.</p>
   <p>Wetten kannst du auf jedes Rennen jeder Liga, auch ohne eigenen Hund: Sieg, Platz (Rang 1 oder 2), Zweierwette und Dreierwette. Die Quoten setzt der Buchmacher. Er schätzt gut, aber nicht perfekt. Die Formzeile zeigt die letzten Platzierungen.</p>
   <p>Im Auktionshaus kommen jede Woche drei Hunde unter den Hammer. Du bietest live gegen die Rivalen. Dort kannst du auch eigene Hunde einliefern, mit oder ohne Mindestpreis. Oft bringt das mehr als der Händler, aber nicht immer.</p>
-  <p>Im Büro stellst du Personal ein, unterschreibst einen Sponsorvertrag und nimmst Kredit auf. In der Zucht kreuzt du eine Hündin mit einem Rüden. Hunde altern jede Saison, ab 6 Jahren lassen sie nach, mit 9 gehen sie in Rente. Dein Spielstand wird nur in diesem Browser gespeichert und nirgendwohin geschickt.</p>
+  <p>Im Büro stellst du Personal ein, unterschreibst einen Sponsorvertrag und nimmst Kredit auf. In der Zucht kreuzt du eine Hündin mit einem Rüden. Hunde altern jede Saison, ab 6 Jahren lassen sie nach, mit 9 gehen sie in Rente. Achtung in der 3. Liga: Wer dort eine ganze Saison nur hinterherläuft (mindestens 4 Starts, kein Sieg, im Schnitt Platz 4,5 oder schlechter), wird am Saisonende eingeseift. Die Rennleitung zahlt 90 % des Marktwerts als Entschädigung. Die Zwingerkarte warnt rechtzeitig mit „Seifengefahr“. Dein Spielstand wird nur in diesem Browser gespeichert und nirgendwohin geschickt.</p>
   <p>Mehrspieler: Unter Büro, „Neues Spiel“ wählst du 1 bis 4 Spieler an einem Gerät. Jede Woche plant erst jeder Spieler seinen Zug (Training, Meldungen, Wetten, Käufe), dann laufen am Renntag alle Rennen gemeinsam. In der Auktion bieten alle Spieler gegeneinander und gegen die Rivalen.</p>
   <p>Tausch: Hunde und ganze Spielstände wandern per QR-Code von Gerät zu Gerät, ganz ohne Server.</p>
   <h4>Datenschutz</h4>${privacyText()}
