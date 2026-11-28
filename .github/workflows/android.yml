@@ -1,70 +1,179 @@
-name: Android-APK
+name: Build Rennhund (Android)
+
+# Aufbau wie bei SneakPlay/MatheSnack. Läuft bei jedem Push und liefert immer
+# ein Debug-APK zum Ausprobieren auf dem eigenen Handy. Sobald die vier
+# Keystore-Secrets hinterlegt sind, kommen ein signiertes APK und ein AAB
+# (für die Play Console) dazu. Ein Tag v* legt zusätzlich ein GitHub-Release an.
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
+
     env:
-      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      APP_ID: de.rennhund.app
+      # Muss zu targetSdkVersion in android/variables.gradle passen.
+      TARGET_SDK: '36'
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Repository auschecken
+        uses: actions/checkout@v5
+
+      - name: Node einrichten
+        uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: '22'
           cache: npm
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: android-actions/setup-android@v3
-      - name: Web-Build und Capacitor-Sync
+
+      - name: Pakete installieren und Web-Version bauen
         run: |
-          npm ci
+          set -e
+          npm ci --no-audit --no-fund
           npm run build
           npx cap sync android
+
+      - name: Java einrichten
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK bereitstellen
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: SDK-Pakete für API ${{ env.TARGET_SDK }} nachziehen
+        run: sdkmanager --install "platforms;android-${TARGET_SDK}" "build-tools;${TARGET_SDK}.0.0" "platform-tools"
+
+      - name: Ziel-SDK bestätigen
+        run: |
+          grep -q "targetSdkVersion = ${TARGET_SDK}" android/variables.gradle \
+            || { echo "::error::targetSdkVersion ist nicht ${TARGET_SDK}. Der Play-Upload würde abgelehnt."; exit 1; }
+
       - name: Debug-APK bauen
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-daemon assembleDebug
-      - name: APK umbenennen
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk rennhund-debug.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rennhund-debug-apk
-          path: rennhund-debug.apk
 
-      # Signiertes Release-Bundle (AAB) für Google Play, nur wenn die Keystore-Secrets gesetzt sind.
-      - name: Keystore aus Secret holen
-        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE == 'true'
+      - name: Kennung und Berechtigungen im APK bestätigen
+        run: |
+          set -e
+          AAPT2="$ANDROID_HOME/build-tools/${TARGET_SDK}.0.0/aapt2"
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          KENNUNG=$("$AAPT2" dump packagename "$APK")
+          echo "Kennung: $KENNUNG"
+          [ "$KENNUNG" = "$APP_ID" ] || { echo "::error::Kennung ist $KENNUNG, erwartet $APP_ID."; exit 1; }
+          "$AAPT2" dump permissions "$APK"
+          for VERBOTEN in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CONTACTS RECORD_AUDIO CAMERA; do
+            if "$AAPT2" dump permissions "$APK" | grep -q "android.permission.$VERBOTEN"; then
+              echo "::error::Unerwartete Berechtigung $VERBOTEN."; exit 1
+            fi
+          done
+          cp "$APK" Rennhund-debug.apk
+
+      - name: Debug-APK hochladen
+        uses: actions/upload-artifact@v6
+        with:
+          name: Rennhund-debug-apk
+          path: Rennhund-debug.apk
+          if-no-files-found: error
+
+      # ---- Signierter Release-Build für den Store ----
+      # Vier Repository-Secrets mit einem EIGENEN Keystore für Rennhund
+      # (nicht dem von SneakPlay oder MatheSnack – Schlüssel und Kennung sind dauerhaft verknüpft):
+      #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+      #   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+      - name: Keystore entschlüsseln
+        id: keystore
         env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
-      - name: Release-AAB bauen
-        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE == 'true'
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "vorhanden=false" >> "$GITHUB_OUTPUT"
+            echo "Kein Keystore hinterlegt – Release-Build wird übersprungen."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_B64" | sed '1s/^\xEF\xBB\xBF//' | tr -d ' \t\r\n' \
+            | base64 -d > "$RUNNER_TEMP/rennhund.keystore"
+          if [ ! -s "$RUNNER_TEMP/rennhund.keystore" ]; then
+            echo "::error::Der Keystore ließ sich nicht dekodieren. ANDROID_KEYSTORE_BASE64 erneut einfügen."
+            exit 1
+          fi
+          echo "vorhanden=true" >> "$GITHUB_OUTPUT"
+
+      - name: Signiert bauen (APK zum Testen und AAB für den Store)
+        if: steps.keystore.outputs.vorhanden == 'true'
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
-          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/rennhund.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon bundleRelease assembleRelease
+        run: |
+          set -e
+          for name in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            eval "wert=\$$name"
+            [ -n "$wert" ] || { echo "::error::Secret $name fehlt oder ist leer."; exit 1; }
+          done
+          ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Signatur bestätigen
+        if: steps.keystore.outputs.vorhanden == 'true'
+        env:
+          STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -e
+          APKSIGNER="$ANDROID_HOME/build-tools/${TARGET_SDK}.0.0/apksigner"
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          AUS_APK=$("$APKSIGNER" verify --print-certs "$APK" \
+            | grep -i -m1 "certificate SHA-256 digest" | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+          AUS_KEYSTORE=$(keytool -list -v -keystore "$RUNNER_TEMP/rennhund.keystore" \
+            -alias "$KEY_ALIAS" -storepass "$STORE_PW" \
+            | grep -i -m1 "SHA256:" | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "APK:      $AUS_APK"
+          echo "Keystore: $AUS_KEYSTORE"
+          [ -n "$AUS_APK" ] && [ "$AUS_APK" = "$AUS_KEYSTORE" ] \
+            || { echo "::error::Das APK wurde nicht mit dem erwarteten Schlüssel signiert."; exit 1; }
+          cp "$APK" Rennhund-release.apk
+          cp android/app/build/outputs/bundle/release/*.aab Rennhund-release.aab
+
+      - name: Signiertes APK hochladen
+        if: steps.keystore.outputs.vorhanden == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: Rennhund-release-apk
+          path: Rennhund-release.apk
+          if-no-files-found: error
+
+      - name: AAB hochladen
+        if: steps.keystore.outputs.vorhanden == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: Rennhund-release-aab
+          path: Rennhund-release.aab
+          if-no-files-found: error
+
       - name: GitHub-Release mit APK
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            rennhund-debug.apk
-            android/app/build/outputs/bundle/release/*.aab
-            android/app/build/outputs/apk/release/*.apk
+            Rennhund-debug.apk
+            Rennhund-release.apk
           fail_on_unmatched_files: false
+
+      - name: Keystore entfernen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rennhund.keystore"

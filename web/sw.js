@@ -1,6 +1,6 @@
 // Offline-Cache für die Browser-Version (PWA). In der nativen App wird er nicht registriert.
 const CACHE = "rennhund-v1";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "fonts/fonts.css",
+const FILES = ["./", "index.html", "datenschutz.html", "impressum.html", "lizenzen.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "fonts/fonts.css",
   "fonts/vt323-latin-400-normal.woff2", "fonts/vt323-latin-ext-400-normal.woff2",
   "fonts/silkscreen-latin-400-normal.woff2", "fonts/silkscreen-latin-700-normal.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });

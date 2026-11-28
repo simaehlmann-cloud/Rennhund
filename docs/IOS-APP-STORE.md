@@ -1,81 +1,142 @@
-# Rennhund in den iOS App Store bringen
+# Rennhund nach TestFlight und in den App Store bringen
 
-Alles, was ohne dein Apple-Konto geht, ist im Repo schon erledigt. Die Schritte unten brauchen
-deinen Mac und dein Apple-Developer-Konto.
+Stand: Version 1.0.0, Bundle-ID `de.rennhund.app`, für iPhone und iPad.
+Der Weg ist derselbe wie bei SneakPlay und MatheSnack: **kein Mac nötig**, GitHub Actions baut,
+signiert und lädt hoch. Vieles hast du schon, neu sind nur die Teile, die an `de.rennhund.app` hängen.
 
-## Schon vorbereitet
+| Schon vorhanden (SneakPlay/MatheSnack) | Neu für Rennhund |
+|---|---|
+| Apple-Developer-Konto, Team-ID | App-ID `de.rennhund.app` |
+| Apple-Distribution-Zertifikat (.p12) samt Passwort | App in App Store Connect |
+| App-Store-Connect-API-Schlüssel (.p8, Key-ID, Issuer-ID) | App-Store-Profil für diese App-ID |
+| | Secrets im Repo **Rennhund** |
 
-- Xcode-Projekt `ios/App/App.xcodeproj` (Capacitor 8, Swift Package Manager, kein CocoaPods nötig)
-- Bundle-ID `de.rennhund.app`, Anzeigename „Rennhund“, Version 1.0 (Build 1), iOS 15+
-- App-Icon (1024 px, ohne Transparenz) und Splash in `Assets.xcassets`
-- `ITSAppUsesNonExemptEncryption = NO` in `Info.plist` (keine Verschlüsselungs-Exportfrage beim Upload)
-- `PrivacyInfo.xcprivacy`: kein Tracking, keine erhobenen Daten
-- Store-Texte auf Deutsch: [store/app-store-de.md](../store/app-store-de.md)
-- GitHub-Workflow `iOS-Build` prüft bei jedem Push, dass das Projekt kompiliert (ohne Signatur)
+Schon im Repo erledigt: Icon ohne Alphakanal, Startbild, `ITSAppUsesNonExemptEncryption = NO`,
+Privacy-Manifest (kein Tracking, keine Daten, UserDefaults CA92.1), iPad mit allen vier Ausrichtungen,
+Datenschutz/Impressum/Lizenzen als Webseiten, Store-Texte in [store/app-store-de.md](../store/app-store-de.md).
 
-## Was du brauchst
+Reihenfolge einhalten: Der Upload klappt nur, wenn die App in App Store Connect schon existiert,
+und das Profil lässt sich erst anlegen, wenn es die App-ID gibt.
 
-1. **Apple Developer Program** (99 USD/Jahr): https://developer.apple.com/programs/
-2. Einen **Mac mit Xcode 16 oder neuer** (aus dem Mac App Store) und Node.js 22
-3. Optional ein iPhone zum Testen
+## Schritt 1 – App-ID anlegen
 
-## Schritt für Schritt
+developer.apple.com → **Certificates, Identifiers & Profiles → Identifiers → +**
 
-### 1. Bundle-ID festlegen
-`de.rennhund.app` ist ein Vorschlag. Wenn du eine eigene Domain hast, nimm lieber z. B. `de.deinname.rennhund`.
-Ändern in `capacitor.config.json` (`appId`), dann in Xcode unter *Target App → General → Bundle Identifier*
-und in `android/app/build.gradle` (`applicationId`, `namespace`). Nach dem ersten Upload ist sie fest.
+1. **App IDs** → **App** → Continue
+2. Description `Rennhund`, Bundle ID **Explicit** `de.rennhund.app`
+3. Capabilities: nichts zusätzlich anhaken
+4. Continue → Register
 
-### 2. Projekt öffnen
-```bash
-git clone <repo-url> && cd rennhund
-npm install
-npm run ios:open
+## Schritt 2 – App in App Store Connect anlegen
+
+appstoreconnect.apple.com → **Apps → + → Neue App**
+
+| Feld | Wert |
+|---|---|
+| Plattform | iOS |
+| Name | `Rennhund` (ist der Name vergeben: `Rennhund – Windhund-Manager`) |
+| Primärsprache | Deutsch |
+| Bundle-ID | `de.rennhund.app` |
+| SKU | `rennhund-ios` |
+| Benutzerzugriff | Vollzugriff |
+
+Danach unter **App-Informationen**: Kategorie **Spiele**, Unterkategorien **Simulation** und **Strategie**.
+Datenschutz-URL: `https://simaehlmann-cloud.github.io/Rennhund/datenschutz.html`
+(prüfe einmal im Browser, dass sie lädt). **App-Datenschutz:** „Daten werden nicht erfasst“.
+**Altersfreigabe:** siehe `store/app-store-de.md`.
+
+Für TestFlight reicht das. Texte und Screenshots brauchst du erst beim Einreichen.
+
+## Schritt 3 – App-Store-Profil erstellen
+
+developer.apple.com → **Profiles → +**
+
+1. **Distribution → App Store Connect** → Continue
+2. App ID `de.rennhund.app` → Continue
+3. Das Distribution-Zertifikat wählen, **zu dem deine .p12 gehört** (dasselbe wie bei SneakPlay)
+4. Name `Rennhund App Store` → Generate → **Download**
+
+In base64 umwandeln (PowerShell im Ordner Downloads):
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\Rennhund_App_Store.mobileprovision")) | Set-Clipboard
 ```
 
-### 3. Signatur einrichten
-In Xcode: links *App* → Target *App* → Reiter **Signing & Capabilities**
-- „Automatically manage signing“ anhaken
-- **Team**: dein Developer-Team wählen (vorher in *Xcode → Settings → Accounts* mit deiner Apple-ID anmelden)
+## Schritt 4 – Secrets im Repo anlegen
 
-Xcode legt Zertifikat und Provisioning-Profil selbst an.
+GitHub → Repo **Rennhund** → **Settings → Secrets and variables → Actions → New repository secret**.
+Mit genau diesen Namen, als **Repository secret**, ohne Leerzeichen davor oder danach:
 
-### 4. Auf dem eigenen iPhone testen
-iPhone per Kabel anschließen, oben als Ziel wählen, ▶ drücken. Beim ersten Mal auf dem iPhone unter
-*Einstellungen → Allgemein → VPN & Geräteverwaltung* dem Entwickler vertrauen.
+| Name | Inhalt |
+|---|---|
+| `IOS_PROVISIONING_PROFILE` | Profil (base64) aus Schritt 3 – **neu** |
+| `IOS_CERTIFICATE_P12_BASE64` | dasselbe wie bei SneakPlay |
+| `IOS_CERTIFICATE_PASSWORD` | dasselbe wie bei SneakPlay |
+| `ASC_KEY_ID` | dasselbe wie bei SneakPlay |
+| `ASC_ISSUER_ID` | dasselbe wie bei SneakPlay |
+| `ASC_KEY_P8` | dasselbe wie bei SneakPlay (ganzer Text der .p8 inkl. BEGIN/END-Zeilen) |
 
-### 5. App in App Store Connect anlegen
-https://appstoreconnect.apple.com → **Apps → + → Neue App**
-- Plattform: iOS · Name: **Rennhund** (falls vergeben: „Rennhund – Windhund-Manager“)
-- Primäre Sprache: Deutsch · Bundle-ID: die aus Schritt 1 · SKU: z. B. `rennhund-001`
+GitHub zeigt gespeicherte Secrets nie wieder an, du brauchst also die Originaldateien. Suchen (PowerShell):
 
-### 6. Hochladen
-In Xcode als Ziel **Any iOS Device (arm64)** wählen → *Product → Archive* → im Organizer
-**Distribute App → App Store Connect → Upload**. Nach 10 bis 30 Minuten erscheint der Build in App Store Connect.
+```powershell
+Get-ChildItem $HOME -Recurse -Include *.p12,AuthKey_*.p8 -ErrorAction SilentlyContinue | Select FullName
+```
 
-### 7. TestFlight (empfohlen vor dem Release)
-In App Store Connect → **TestFlight** → dich selbst als internen Tester eintragen → App „TestFlight“ auf dem iPhone.
+Zertifikat in base64 (PowerShell im Ordner der .p12):
 
-### 8. Store-Eintrag ausfüllen
-Texte aus [store/app-store-de.md](../store/app-store-de.md) übernehmen. Zusätzlich:
-- **Screenshots**: mindestens 6,9" (1320 × 2868) oder 6,5" (1284 × 2778) iPhone; und, weil die App auch fürs iPad freigegeben ist, 13" iPad (2064 × 2752). Wer kein iPad anbieten will, stellt in Xcode unter *General → Supported Destinations* nur iPhone ein.
-  Am einfachsten im Simulator (*iPhone 16 Pro Max*) mit ⌘S aufnehmen.
-- **App-Datenschutz**: „Es werden keine Daten erfasst“ wählen (der Spielstand bleibt nur auf dem Gerät).
-- **Datenschutzrichtlinie-URL**: Pflicht, auch ohne Datenerhebung. Vorlage: [store/datenschutz.md](../store/datenschutz.md)
-  (z. B. per GitHub Pages veröffentlichen).
-- **Altersfreigabe**: Im Fragebogen „Simuliertes Glücksspiel: selten/gelegentlich“ angeben, weil man auf Rennen wetten kann.
-  Das ergibt voraussichtlich **12+** (kein echtes Geld, keine Käufe).
-- **Preis**: Gratis oder Preisstufe nach Wunsch.
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\distribution.p12")) | Set-Clipboard
+```
 
-### 9. Zur Prüfung einreichen
-Build auswählen → **Zur Prüfung hinzufügen**. Die Prüfung dauert meist 1 bis 3 Tage.
+Optional: `IOS_TEAM_ID` (sonst aus dem Profil) und `IOS_SIGNING_IDENTITY` (sonst „Apple Distribution“).
+Falls .p12 oder .p8 nicht mehr auffindbar sind: Anhang A und B in `TESTFLIGHT.md` im Repo SneakPlay
+gelten hier genauso.
 
-## Hinweis zur Prüfung (Guideline 4.2)
-Apple lehnt Apps ab, die nur eine Webseite einpacken. Rennhund läuft komplett offline aus dem App-Paket,
-lädt nichts nach und ist ein vollständiges Spiel. Das sollte passen. Falls trotzdem nachgefragt wird,
-hilft ein Satz in den Prüfnotizen (Vorlage in `store/app-store-de.md`).
+## Schritt 5 – Build starten
 
-## Neue Version veröffentlichen
-1. `src-game.html` aktualisieren, `npm run sync`
-2. In Xcode *General → Version* (z. B. 1.1) und *Build* (+1) erhöhen
-3. Archive → Upload → in App Store Connect neue Version anlegen
+GitHub → Repo Rennhund → **Actions → Build Rennhund (iOS) → Run workflow** (Branch `main`).
+
+Nur der **manuelle** Start lädt hoch. Ein normaler Push baut und prüft nur und verbraucht keine
+Build-Nummer. Die Build-Nummer zählt automatisch hoch (100 + Laufnummer). Im Protokoll siehst du:
+
+- **„Projekt bestätigen“**: Bundle-ID, Version 1.0.0, iPhone und iPad, Privacy-Manifest vorhanden
+- **„Signierschlüssel einrichten“**: „Profil gilt für: <Team-ID>.de.rennhund.app“
+- **„In App Store Connect hochladen“**: „Hochgeladen.“
+
+Nach 5 bis 30 Minuten erscheint der Build unter **TestFlight**.
+
+## Schritt 6 – Auf iPhone und iPad testen
+
+1. App Store Connect → Rennhund → **TestFlight → Interne Tests → +** → Gruppe `Ich` → dich hinzufügen → Build zuweisen.
+2. Die Frage nach der Exportverschlüsselung erscheint nicht, das ist in der App beantwortet.
+3. Auf dem iPhone die App **TestFlight** öffnen → Rennhund → **Installieren**.
+
+Was du prüfen solltest:
+1. Neues Spiel mit 1 und mit 2 Spielern starten
+2. Ein Rennen live ansehen (Animation, Ton)
+3. Auktion: mitbieten, eigenen Hund einliefern
+4. App wischend schließen, neu öffnen → Spielstand ist noch da
+5. iPad drehen und Split View, iPhone quer und hoch
+6. Ränder bei Notch/Dynamic Island: nichts darf verdeckt sein
+
+## Schritt 7 – Einreichen
+
+Texte aus [store/app-store-de.md](../store/app-store-de.md) übernehmen. Screenshots: 6,9" iPhone (1320 × 2868)
+und 13" iPad (2064 × 2752). Build auswählen → **Zur Prüfung hinzufügen**. Prüfnotiz aus derselben Datei.
+
+## Wenn etwas schiefgeht
+
+| Meldung im Protokoll | Ursache und Lösung |
+|---|---|
+| „Kein Zertifikat hinterlegt – signierter Build wird übersprungen“ | `IOS_CERTIFICATE_P12_BASE64` oder `IOS_PROVISIONING_PROFILE` fehlt oder ist falsch benannt |
+| „Das Profil gehört zu '…sneakplay…'“ | versehentlich das SneakPlay-Profil eingefügt, Schritt 3 wiederholen |
+| `MAC verification failed` | falsches Passwort der .p12 |
+| `doesn't include signing certificate` | Profil und .p12 passen nicht zusammen: Profil mit genau diesem Zertifikat neu erzeugen |
+| `Authentication failed` / `401` | `ASC_KEY_ID`, `ASC_ISSUER_ID` oder `ASC_KEY_P8` falsch |
+| `No suitable application records were found` | Schritt 2 fehlt oder die Bundle-ID dort ist nicht `de.rennhund.app` |
+| `The bundle version must be higher …` | in `.github/workflows/ios.yml` die `100` bei `BUILD_NR` erhöhen |
+
+## Neue Version
+
+`src-game.html` aktualisieren, `MARKETING_VERSION` in `ios/App/App.xcodeproj/project.pbxproj`
+und `versionName` in `android/app/build.gradle` anheben, pushen, Workflow manuell starten.

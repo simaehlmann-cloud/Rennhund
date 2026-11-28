@@ -9,9 +9,9 @@ Dieses Repo macht daraus drei Varianten aus **einer** Quelle:
 
 | Variante | Wie | Ergebnis |
 |---|---|---|
-| Browser | `npm run serve` oder GitHub Pages | `http://localhost:8080` bzw. `https://<user>.github.io/<repo>/` |
-| Android | Capacitor, Workflow `Android-APK` | `rennhund-debug.apk` (Debug), signiertes `.aab` für Google Play |
-| iOS | Capacitor, Xcode | App für TestFlight / App Store (Signatur mit deinem Apple-Konto) |
+| Browser | `npm run serve` oder GitHub Pages | `http://localhost:8080` bzw. https://simaehlmann-cloud.github.io/Rennhund/ |
+| Android | Capacitor, Workflow *Build Rennhund (Android)* | `rennhund-debug.apk` (Debug), signiertes `.aab` für Google Play |
+| iOS | Capacitor, Workflow *Build Rennhund (iOS)* | IPA und Upload nach TestFlight, ohne eigenen Mac |
 
 ## Aufbau
 
@@ -19,7 +19,8 @@ Dieses Repo macht daraus drei Varianten aus **einer** Quelle:
 src-game.html          Das Spiel (Quelle, identisch mit dem Claude-Artifact)
 scripts/build-web.mjs  Baut www/: ersetzt Google Fonts durch lokale Schriften, PWA-Manifest, Zurück-Taste
 scripts/make-art.mjs   Erzeugt Pixel-Icon und Splash (assets/)
-web/                   Manifest, Service Worker, Web-Icons
+scripts/ios-manual-signing.py  Signatur-Einstellungen für den iOS-Store-Build in CI
+web/                   Manifest, Service Worker, Web-Icons, Datenschutz/Impressum/Lizenzen
 assets/                Quellbilder für App-Icons und Splash (@capacitor/assets)
 android/               Android-Projekt (Android Studio / Gradle)
 ios/                   iOS-Projekt (Xcode, Swift Package Manager)
@@ -38,8 +39,8 @@ npm run serve          # Browser-Version auf http://localhost:8080
 
 ### Android-APK
 
-**Ohne eigene Installation:** Jeder Push auf `main` baut im GitHub-Workflow **Android-APK** eine Debug-APK.
-Unter *Actions → letzter Lauf → Artifacts → rennhund-debug-apk* herunterladen, entpacken, aufs Handy kopieren
+**Ohne eigene Installation:** Jeder Push auf `main` baut im Workflow **Build Rennhund (Android)** eine Debug-APK.
+Unter *Actions → letzter Lauf → Artifacts → Rennhund-debug-apk* herunterladen, entpacken, aufs Handy kopieren
 und installieren (einmalig „Installation aus unbekannten Quellen“ erlauben).
 Ein Tag wie `v1.0.0` legt zusätzlich ein GitHub-Release mit der APK an.
 
@@ -52,14 +53,17 @@ npx cap open android   # in Android Studio öffnen
 
 ### iOS
 
-Braucht einen Mac mit Xcode 16 oder neuer.
+Kein Mac nötig: Der Workflow **Build Rennhund (iOS)** baut auf einem macOS-Runner, signiert mit den
+Repository-Secrets (dieselben wie bei SneakPlay, plus ein neues Profil) und lädt bei manuellem Start nach
+TestFlight hoch. Schritt für Schritt: [docs/IOS-APP-STORE.md](docs/IOS-APP-STORE.md).
+Google Play: [docs/GOOGLE-PLAY.md](docs/GOOGLE-PLAY.md).
 
-```bash
-npm install
-npm run ios:open       # baut, synchronisiert und öffnet Xcode
-```
+Mit Mac geht es auch lokal: `npm run ios:open` öffnet das Projekt in Xcode.
 
-Alles Weitere (Signatur, TestFlight, App Store) steht in [docs/IOS-APP-STORE.md](docs/IOS-APP-STORE.md).
+### Browser-Version (GitHub Pages)
+
+Der Workflow **Browser-Version (GitHub Pages)** veröffentlicht `www/` samt Datenschutz, Impressum und Lizenzen.
+Einmalig nötig: *Settings → Pages → Source: GitHub Actions*.
 
 ## Spiel aktualisieren
 

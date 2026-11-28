@@ -33,14 +33,26 @@ windhund,hunderennen,manager,wirtschaftssimulation,retro,80er,zucht,wetten,rennb
 ## Kategorie
 Primär: Spiele › Simulation · Sekundär: Spiele › Strategie
 
+## Datenschutz-URL
+https://simaehlmann-cloud.github.io/Rennhund/datenschutz.html
+
 ## Support-URL
-(z. B. die GitHub-Repo-Seite oder GitHub Pages)
+https://simaehlmann-cloud.github.io/Rennhund/impressum.html
+
+## Marketing-URL (optional)
+https://simaehlmann-cloud.github.io/Rennhund/ (die spielbare Browser-Version)
 
 ## Copyright
-2026 Simon
+2026 Wisdompeak Apps
 
-## Altersfreigabe-Hinweise
-Simuliertes Glücksspiel: gelegentlich/mild (Wetten mit Spielgeld). Sonst nichts Relevantes.
+## App-Datenschutz (App Store) / Datensicherheit (Play)
+„Daten werden nicht erfasst“ bzw. „Keine Daten erhoben, keine Daten geteilt“.
+
+## Altersfreigabe
+- App Store: „Simuliertes Glücksspiel“ → **selten/schwach** (Wetten mit Spielgeld), alles andere „Keine“. Ergebnis voraussichtlich 12+.
+  Keine In-App-Käufe, keine Werbung, kein unbeschränkter Internetzugang, keine Nutzerinhalte.
+- Google Play (IARC): Glücksspiel-Frage „simuliertes Glücksspiel ohne echtes Geld“ → **Ja**, echtes Geld → **Nein**.
+- Nicht die Kids-Kategorie wählen.
 
 ## Notizen für die App-Prüfung (Review Notes)
 Rennhund ist ein vollständiges Offline-Spiel. Alle Inhalte sind im App-Paket enthalten, die App lädt keine

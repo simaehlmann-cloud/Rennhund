@@ -34,6 +34,18 @@ if(m&&m.innerHTML){document.dispatchEvent(new KeyboardEvent("keydown",{key:"Esca
 if (/fonts\.googleapis/.test(html)) throw new Error("Google-Fonts-Verweis nicht ersetzt");
 writeFileSync(join(www, "index.html"), html);
 
+// Rechtstexte (Datenschutz, Impressum, Lizenzen) im Stil des Spiels
+const escHtml = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const lic = p => escHtml(readFileSync(join(root, "node_modules", p, "LICENSE"), "utf8").trim());
+const head = readFileSync(join(root, "web/_head.html"), "utf8"), foot = readFileSync(join(root, "web/_foot.html"), "utf8");
+for (const [file, title] of [["datenschutz", "Datenschutzerklärung"], ["impressum", "Impressum"], ["lizenzen", "Lizenzen"]]) {
+  const body = readFileSync(join(root, "web", file + ".body.html"), "utf8")
+    .replace("{{LICENSE_CAPACITOR}}", () => lic("@capacitor/core"))
+    .replace("{{LICENSE_VT323}}", () => lic("@fontsource/vt323"))
+    .replace("{{LICENSE_SILKSCREEN}}", () => lic("@fontsource/silkscreen"));
+  writeFileSync(join(www, file + ".html"), head.replaceAll("{{TITLE}}", title) + body + foot);
+}
+
 for (const f of ["manifest.webmanifest", "icon-192.png", "icon-512.png", "sw.js"]) {
   try { copyFileSync(join(root, "web", f), join(www, f)); } catch {}
 }

@@ -1,28 +1,227 @@
-name: iOS-Build (ohne Signatur)
+name: Build Rennhund (iOS)
+
+# Aufbau wie bei SneakPlay/MatheSnack: Build auf macOS, Upload nach
+# App Store Connect (TestFlight) nur bei manuellem Start ("Run workflow").
+# Ein normaler Push baut und prüft nur und verbraucht keine Build-Nummer.
 
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 jobs:
-  simulator:
-    runs-on: macos-15
+  build:
+    # Festgepinnt, nicht macos-latest: "latest" wandert ohne Vorwarnung auf
+    # eine neue Xcode-Fassung.
+    runs-on: macos-26
+
+    env:
+      APP_ID: de.rennhund.app
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Repository auschecken
+        uses: actions/checkout@v5
+
+      - name: Node einrichten
+        uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: '22'
           cache: npm
-      - name: Web-Build und Capacitor-Sync
+
+      # Uploads werden nur mit hinreichend neuem SDK angenommen. Diese Zeile
+      # ist der Ort, an dem das jährlich nachgezogen wird.
+      - name: Xcode auswählen
         run: |
-          npm ci
+          set -e
+          ls /Applications | grep -i '^Xcode' || true
+          APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$APP" ] || { echo "Kein Xcode 26 auf diesem Läufer gefunden."; exit 1; }
+          sudo xcode-select -switch "$APP"
+          xcodebuild -version
+
+      - name: Pakete installieren, Web-Version bauen, iOS-Projekt synchronisieren
+        run: |
+          set -e
+          npm ci --no-audit --no-fund
           npm run build
           npx cap sync ios
-      - name: Für den Simulator bauen (prüft, dass das Xcode-Projekt kompiliert)
+
+      # Was Xcode baut, steht in Info.plist und Projektdatei. Jeder Punkt hier
+      # wäre sonst erst in App Store Connect oder TestFlight aufgefallen.
+      - name: Projekt bestätigen
+        run: |
+          set -e
+          PLIST=ios/App/App/Info.plist
+          PBX=ios/App/App.xcodeproj/project.pbxproj
+          holen() { /usr/libexec/PlistBuddy -c "Print :$1" "$PLIST" 2>/dev/null || echo "FEHLT"; }
+          FEHLER=0
+          BUNDLE=$(grep -m1 -o 'PRODUCT_BUNDLE_IDENTIFIER = [^;]*;' "$PBX" | sed 's/.*= *//; s/;$//')
+          echo "Bundle-ID:        $BUNDLE"
+          [ "$BUNDLE" = "$APP_ID" ] || { echo "::error::Bundle-ID ist '$BUNDLE', erwartet '$APP_ID'."; FEHLER=1; }
+          echo "Version:          $(grep -m1 -o 'MARKETING_VERSION = [^;]*;' "$PBX")"
+          [ "$(holen ITSAppUsesNonExemptEncryption)" = "false" ] \
+            || { echo "::error::ITSAppUsesNonExemptEncryption fehlt – jeder Upload fragt sonst nach."; FEHLER=1; }
+          grep -q 'TARGETED_DEVICE_FAMILY = "1,2"' "$PBX" && echo "Gerätefamilie:    iPhone und iPad" \
+            || { echo "::error::Projekt zielt nicht auf iPhone und iPad."; FEHLER=1; }
+          ORI_PAD=$(/usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations~ipad" "$PLIST" 2>/dev/null | grep -c UIInterfaceOrientation || true)
+          echo "iPad-Ausrichtungen: $ORI_PAD"
+          [ "$ORI_PAD" = "4" ] || { echo "::error::iPad braucht alle vier Ausrichtungen (Split View)."; FEHLER=1; }
+          grep -q 'PrivacyInfo.xcprivacy in Resources' "$PBX" && grep -q '<string>CA92.1</string>' ios/App/App/PrivacyInfo.xcprivacy \
+            && echo "Privacy-Manifest: vorhanden" || { echo "::error::PrivacyInfo.xcprivacy fehlt im Projekt."; FEHLER=1; }
+          grep -q 'fonts.googleapis' ios/App/App/public/index.html && { echo "::error::Spiel lädt noch Google Fonts."; FEHLER=1; } || true
+          exit $FEHLER
+
+      - name: App-Icon ohne Alphakanal bestätigen
+        run: |
+          set -e
+          ICON=$(ls ios/App/App/Assets.xcassets/AppIcon.appiconset/*.png | head -1)
+          sips -g hasAlpha -g pixelWidth "$ICON"
+          sips -g hasAlpha "$ICON" | grep -q 'hasAlpha: no' || { echo "::error::$ICON hat einen Alphakanal – Upload würde abgelehnt."; exit 1; }
+
+      # Ohne Zertifikat läuft trotzdem ein Build – er beweist, dass das
+      # Projekt samt Capacitor-Paketen übersetzt. Nur hochladen lässt er sich nicht.
+      - name: Unsigniert bauen (Kompilierbarkeit nachweisen)
         working-directory: ios/App
         run: |
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+
+      # ---- Signierter Build für den Store ----
+      # Repository-Secrets (Settings -> Secrets and variables -> Actions):
+      #   IOS_CERTIFICATE_P12_BASE64   Distribution-Zertifikat samt Schlüssel (.p12, base64)
+      #                                – dasselbe wie bei SneakPlay/MatheSnack ist erlaubt
+      #   IOS_CERTIFICATE_PASSWORD     Passwort dieses .p12
+      #   IOS_PROVISIONING_PROFILE     App-Store-Profil für de.rennhund.app (base64) – NEU
+      #   IOS_TEAM_ID                  optional – sonst aus dem Profil
+      #   IOS_SIGNING_IDENTITY         optional – sonst "Apple Distribution"
+      - name: Signierschlüssel einrichten
+        id: signieren
+        env:
+          ZERT_B64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          ZERT_PW: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          PROFIL_B64: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+        run: |
+          set -e
+          if [ -z "$ZERT_B64" ] || [ -z "$PROFIL_B64" ]; then
+            echo "vorhanden=false" >> "$GITHUB_OUTPUT"
+            echo "Kein Zertifikat hinterlegt – signierter Build wird übersprungen."
+            exit 0
+          fi
+          saeubern() { printf '%s' "$1" | sed '1s/^\xEF\xBB\xBF//' | tr -d ' \t\r\n' | base64 -d; }
+          ZERT="$RUNNER_TEMP/dist.p12"
+          PROFIL="$RUNNER_TEMP/profil.mobileprovision"
+          saeubern "$ZERT_B64"   > "$ZERT"
+          saeubern "$PROFIL_B64" > "$PROFIL"
+          [ -s "$ZERT" ]   || { echo "::error::Das Zertifikat ließ sich nicht dekodieren."; exit 1; }
+          [ -s "$PROFIL" ] || { echo "::error::Das Profil ließ sich nicht dekodieren."; exit 1; }
+
+          PROFIL_PLIST=$(security cms -D -i "$PROFIL")
+          PROFIL_APP=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' /dev/stdin <<< "$PROFIL_PLIST")
+          echo "Profil gilt für: $PROFIL_APP"
+          case "$PROFIL_APP" in
+            *".$APP_ID") ;;
+            *) echo "::error::Das Profil gehört zu '$PROFIL_APP', nicht zu $APP_ID. Für Rennhund ein eigenes App-Store-Profil anlegen (docs/IOS-APP-STORE.md, Schritt 3)."; exit 1 ;;
+          esac
+
+          BUND="$RUNNER_TEMP/signieren.keychain-db"
+          BUND_PW=$(uuidgen)
+          security create-keychain -p "$BUND_PW" "$BUND"
+          security set-keychain-settings -lut 21600 "$BUND"
+          security unlock-keychain -p "$BUND_PW" "$BUND"
+          security import "$ZERT" -P "$ZERT_PW" -A -t cert -f pkcs12 -k "$BUND"
+          security set-key-partition-list -S apple-tool:,apple: -k "$BUND_PW" "$BUND" > /dev/null
+          security list-keychain -d user -s "$BUND" login.keychain-db
+
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$PROFIL_PLIST")
+          for D in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$D"; cp "$PROFIL" "$D/$UUID.mobileprovision"
+          done
+          echo "Profil installiert: $UUID"
+          rm -f "$ZERT" "$PROFIL"
+          echo "profil_uuid=$UUID" >> "$GITHUB_OUTPUT"
+          echo "profil_team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' /dev/stdin <<< "$PROFIL_PLIST")" >> "$GITHUB_OUTPUT"
+          echo "vorhanden=true" >> "$GITHUB_OUTPUT"
+
+      - name: Signiert bauen (IPA für den Store)
+        if: steps.signieren.outputs.vorhanden == 'true'
+        env:
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IDENTITAET: ${{ secrets.IOS_SIGNING_IDENTITY }}
+          PROFIL_UUID: ${{ steps.signieren.outputs.profil_uuid }}
+          PROFIL_TEAM: ${{ steps.signieren.outputs.profil_team }}
+        run: |
+          set -e
+          TEAM_ID="${TEAM_ID:-$PROFIL_TEAM}"
+          IDENTITAET="${IDENTITAET:-Apple Distribution}"
+          # Build-Nummer: Jede hochgeladene Nummer ist bei Apple dauerhaft belegt,
+          # deshalb 100 + laufende Nummer dieses Workflows.
+          BUILD_NR=$(( 100 + ${{ github.run_number }} ))
+          echo "Team-ID: $TEAM_ID · Identität: $IDENTITAET · Build: $BUILD_NR"
+          python3 scripts/ios-manual-signing.py ios/App/App.xcodeproj/project.pbxproj \
+            "$APP_ID" "$TEAM_ID" "$PROFIL_UUID" "$IDENTITAET" "$BUILD_NR"
+
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Rennhund.xcarchive" \
+            archive | tail -30
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>$IDENTITAET</string>
+            <key>provisioningProfiles</key>
+            <dict><key>$APP_ID</key><string>$PROFIL_UUID</string></dict>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Rennhund.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          [ -n "$IPA" ] || { echo "::error::Keine IPA gefunden."; exit 1; }
+          cp "$IPA" "$GITHUB_WORKSPACE/Rennhund.ipa"
+          echo "IPA: $IPA"
+
+      - name: IPA hochladen
+        if: steps.signieren.outputs.vorhanden == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: Rennhund-ios-ipa
+          path: Rennhund.ipa
+          if-no-files-found: error
+
+      # ---- Upload nach App Store Connect / TestFlight ----
+      # Drei weitere Secrets (dieselben Werte wie bei SneakPlay sind erlaubt,
+      # der Schlüssel gilt für das ganze Konto): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+      - name: In App Store Connect hochladen
+        if: steps.signieren.outputs.vorhanden == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -e
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
+            echo "Keine App-Store-Connect-Schlüssel hinterlegt – Upload übersprungen."
+            echo "Die IPA liegt trotzdem als Artefakt bereit."
+            exit 0
+          fi
+          mkdir -p "$HOME/private_keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          # Erst prüfen, dann senden: findet Plist- und Icon-Probleme, bevor
+          # eine Build-Nummer verbraucht ist.
+          xcrun altool --validate-app -f Rennhund.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --upload-app   -f Rennhund.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          rm -f "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "Hochgeladen. Nach 5–30 Minuten Verarbeitung erscheint der Build unter TestFlight."
+
+      - name: Schlüsselbund entfernen
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signieren.keychain-db" || true
