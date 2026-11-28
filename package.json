@@ -1,0 +1,28 @@
+{
+  "name": "rennhund",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rennhund – Windhund-Manager im Stil der 80er (1986, D-Mark)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "serve": "npm run build && npx --yes http-server www -p 8080 -c-1",
+    "icons": "npx capacitor-assets generate --android --ios --iconBackgroundColor '#8c8c8c' --splashBackgroundColor '#8c8c8c'",
+    "sync": "npm run build && npx cap sync",
+    "android:debug": "npm run sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run sync && cd android && ./gradlew bundleRelease",
+    "ios:open": "npm run sync && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "@fontsource/silkscreen": "^5.3.0",
+    "@fontsource/vt323": "^5.3.0"
+  }
+}

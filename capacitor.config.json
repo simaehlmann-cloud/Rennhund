@@ -1,0 +1,8 @@
+{
+  "appId": "de.rennhund.app",
+  "appName": "Rennhund",
+  "webDir": "www",
+  "backgroundColor": "#8c8c8c",
+  "android": { "backgroundColor": "#8c8c8c" },
+  "ios": { "backgroundColor": "#8c8c8c", "contentInset": "never" }
+}

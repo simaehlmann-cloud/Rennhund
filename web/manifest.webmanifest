@@ -1,0 +1,15 @@
+{
+  "name": "Rennhund",
+  "short_name": "Rennhund",
+  "description": "Windhund-Manager im Stil der 80er: Zwinger führen, trainieren, wetten, aufsteigen.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#8c8c8c",
+  "theme_color": "#8c8c8c",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

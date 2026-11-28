@@ -1,0 +1,28 @@
+name: iOS-Build (ohne Signatur)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Web-Build und Capacitor-Sync
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+      - name: Für den Simulator bauen (prüft, dass das Xcode-Projekt kompiliert)
+        working-directory: ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build

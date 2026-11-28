@@ -1,0 +1,10 @@
+node_modules/
+www/
+.DS_Store
+*.log
+# Signaturschlüssel niemals einchecken
+*.jks
+*.keystore
+android/keystore.properties
+*.p12
+*.mobileprovision

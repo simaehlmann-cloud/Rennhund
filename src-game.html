@@ -1,0 +1,1184 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Rennhund</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap">
+<style>
+/* Layout: 16-Bit-Desktop mit Menüleiste, Hauptfenster links, Kassenfenster rechts; Rennbahn als Modalfenster */
+:root{
+  --desk:#8c8c8c; --desk2:#7a7a7a;
+  --win:#ffffff; --ink:#000000; --mid:#b9b9b9; --soft:#e6e6e6;
+  --alert:#c81e1e; --good:#0d6b2c; --gold:#b8860b;
+  --f-ui:"VT323", "Courier New", monospace;
+  --f-head:"Silkscreen", "Courier New", monospace;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background-color:var(--desk);background-image:repeating-conic-gradient(var(--desk2) 0 25%, var(--desk) 0 50%);background-size:4px 4px;color:var(--ink);font-family:var(--f-ui);font-size:20px;line-height:1.15}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--win)}
+button,input,select{font:inherit;color:var(--ink)}
+.menubar{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--win);border-bottom:2px solid var(--ink);display:flex;gap:0;overflow-x:auto;white-space:nowrap;padding-left:max(8px, env(safe-area-inset-left,0px));padding-right:max(8px, env(safe-area-inset-right,0px))}
+.menubar .logo{font-family:var(--f-head);font-weight:700;font-size:14px;padding:6px 12px 4px 4px;display:flex;align-items:center;gap:6px}
+.menubar button{background:none;border:0;padding:4px 10px;font-family:var(--f-head);font-size:13px;cursor:pointer}
+.menubar button[aria-current="true"],.menubar button:hover{background:var(--ink);color:var(--win)}
+.menubar button:focus-visible{outline:2px dashed var(--ink);outline-offset:-4px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start;padding-block:18px 40px;padding-left:max(16px, env(safe-area-inset-left,0px));padding-right:max(16px, env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+@media (max-width:880px){.wrap{grid-template-columns:minmax(0,1fr)}.side{order:-1}}
+.win{background:var(--win);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);min-width:0}
+.tbar{display:flex;align-items:center;gap:8px;height:26px;border-bottom:2px solid var(--ink);background:repeating-linear-gradient(var(--win) 0 2px, var(--ink) 2px 3px);padding:0 4px}
+.tbar .box{width:16px;height:16px;border:2px solid var(--ink);background:var(--win);flex:none}
+.tbar h2,.tbar h3{margin:0 auto;background:var(--win);padding:0 10px;font-family:var(--f-head);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80%}
+.wbody{padding:14px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:18px;min-width:0}
+h4{margin:0;font-family:var(--f-head);font-size:13px;letter-spacing:.04em;text-wrap:balance}
+p{margin:0;max-width:65ch}
+.muted{color:#444}
+.small{font-size:17px}
+.btn{background:var(--win);border:2px solid var(--ink);border-radius:5px;padding:2px 10px;cursor:pointer;line-height:1.1}
+.btn:hover:not(:disabled),.btn[aria-pressed="true"]{background:var(--ink);color:var(--win)}
+.btn:focus-visible{outline:2px dashed var(--ink);outline-offset:2px}
+.btn:disabled{color:#888;border-color:#888;cursor:not-allowed}
+.btn.def{border-width:3px;font-weight:bold}
+.btn.sm{font-size:17px;padding:0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{border:2px solid var(--ink);padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--win)}
+.card.hl{box-shadow:3px 3px 0 var(--ink)}
+.card .nm{font-family:var(--f-head);font-size:13px;font-weight:700;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ped{font-size:16px;color:#444}
+.stat{display:grid;grid-template-columns:76px 1fr 30px;gap:6px;align-items:center;font-size:18px}
+.bar{height:10px;border:2px solid var(--ink);position:relative;background:var(--win)}
+.bar i{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(90deg,var(--ink) 0 3px, var(--win) 3px 4px)}
+.bar.pot i.p{background:repeating-conic-gradient(var(--mid) 0 25%, var(--win) 0 50%);background-size:2px 2px}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.tag{display:inline-block;border:1.5px solid var(--ink);padding:0 5px;font-size:16px;line-height:1.2}
+.tag.inv{background:var(--ink);color:var(--win)}
+.tag.red{border-color:var(--alert);color:var(--alert)}
+.tag.grn{border-color:var(--good);color:var(--good)}
+.up{color:var(--good)} .dn{color:var(--alert)}
+.tblwrap{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:19px}
+th,td{border-bottom:1px solid var(--ink);padding:3px 6px;text-align:left;white-space:nowrap}
+th{font-family:var(--f-head);font-size:11px;font-weight:700;border-bottom:2px solid var(--ink)}
+tr.me td{font-weight:bold;background:var(--soft)}
+tr.zone-up td:first-child{box-shadow:inset 4px 0 0 var(--good)}
+tr.zone-dn td:first-child{box-shadow:inset 4px 0 0 var(--alert)}
+.chip{display:inline-block;width:18px;height:18px;border:2px solid var(--ink);vertical-align:-3px;text-align:center;font-size:14px;line-height:14px;font-family:var(--f-head)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+.kv dt{color:#333} .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.cash{font-family:var(--f-head);font-size:22px;font-weight:700;text-align:right}
+.cash.neg{color:var(--alert)}
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+.tabs button{border:2px solid var(--ink);border-bottom:0;background:var(--soft);padding:3px 12px;margin-right:-2px;font-family:var(--f-head);font-size:12px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--win);font-weight:700;position:relative;top:2px;padding-bottom:5px}
+.note{border:2px dashed var(--ink);padding:8px 10px}
+.log{display:flex;flex-direction:column;gap:2px;font-size:18px;max-height:none}
+.log div{border-bottom:1px dotted #999;padding:2px 0}
+.log b{font-family:var(--f-head);font-size:11px;margin-right:6px}
+input[type=number],input[type=text],select{border:2px solid var(--ink);background:var(--win);padding:1px 4px;border-radius:0}
+input[type=number]{width:90px}
+.modal{position:fixed;inset:0;z-index:20;background-color:rgba(0,0,0,.35);background-image:repeating-conic-gradient(rgba(0,0,0,.25) 0 25%, transparent 0 50%);background-size:4px 4px;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 24px) max(12px, env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(12px, env(safe-area-inset-left,0px))}
+.modal .win{width:min(100%,980px)}
+.modal .win.narrow{width:min(100%,560px)}
+canvas#track{width:100%;max-width:100%;aspect-ratio:320/180;image-rendering:pixelated;image-rendering:crisp-edges;border:2px solid var(--ink);display:block;background:#c8995a}
+.ticker{border:2px solid var(--ink);background:var(--ink);color:#e8e8e8;padding:4px 10px;min-height:32px;font-size:21px}
+.order{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:18px}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 12px;font-size:18px}
+.goal{display:flex;justify-content:space-between;gap:8px}
+.prog{height:8px;border:2px solid var(--ink)} .prog i{display:block;height:100%;background:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<nav class="menubar" id="menubar" aria-label="Hauptmenü"></nav>
+<main class="wrap">
+  <div class="stack" id="main"></div>
+  <aside class="stack side" id="side"></aside>
+</main>
+<div id="modal"></div>
+
+<script>
+"use strict";
+/* ============ Hilfsfunktionen ============ */
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const ri=(a,b)=>Math.floor(rnd(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dm=n=>Math.round(n).toLocaleString("de-DE")+" DM";
+const qf=o=>o.toFixed(1).replace(".",",");
+const $=id=>document.getElementById(id);
+
+/* ============ Spielkonstanten ============ */
+const WEEKS=12, KENNEL_MAX=8;
+const LIG={
+  1:{name:"1. Liga",lo:58,hi:80,purse:5000,fee:400,bonus:[20000,12000,7000,3000,1500,0]},
+  2:{name:"2. Liga",lo:42,hi:63,purse:1800,fee:150,bonus:[7000,4500,2500,1200,600,0]},
+  3:{name:"3. Liga",lo:25,hi:46,purse:600,fee:40,bonus:[2500,1500,900,400,200,0]}
+};
+const SPLIT=[.5,.25,.12,.08,.05,0];
+const PTS=[8,5,3,2,1,0];
+const BT={S:"Sieg",P:"Platz",Z:"Zweierwette",D:"Dreierwette"};
+const JACKET=["#e02020","#2848e0","#f4f4f4","#141414","#f08a10","stripe"];
+const JNAME=["Rot","Blau","Weiß","Schwarz","Orange","Gestreift"];
+const COATS=[["#c9a26b","falb"],["#2a2420","schwarz"],["#8d8f96","blau"],["#ece4d6","weiß"],["#7a5030","gestromt"],["#b5743a","rot"]];
+const ADJ=["Flinke","Graue","Wilde","Stille","Rote","Kleine","Lange","Kesse","Tolle","Blaue","Schnelle","Leise","Kühne","Freche","Goldene","Eiserne","Helle","Dunkle","Späte","Frühe"];
+const NOUN=["Hummel","Lotte","Rakete","Böe","Asta","Nebel","Funke","Hexe","Komet","Möwe","Flocke","Pfeil","Wolke","Sause","Nixe","Lerche","Brise","Biene","Tinte","Bohne","Feder","Motte","Elster","Kralle","Ida","Rübe","Lunte"];
+const TOWNS=["Moorbach","Kesselfeld","Hohenwarte","Altdeich","Brunnstadt","Lindenau","Wehrsee","Grauhafen","Sandkamp","Ostermoor","Kranichberg","Fehnhusen"];
+const RACEN={1:["Großer Preis von","Meisterschaftslauf","Silberband von"],2:["Pokal von","Stadtpreis","Preis der Bahn"],3:["Kreisrennen","Ausgleich","Preis der Züchter"]};
+const STABLES=[
+ ["Zwinger Moorwind","Hertha Kroll","tempo","„Tempo ist alles, der Rest ist Gerede.“"],
+ ["Stall Eisenhart","Baron von Kessel","ausdauer","„Ein Rennen gewinnt man im Ziel, nicht in der Box.“"],
+ ["Haus Silberfell","Margot Silber","ausgewogen","„Geduld, meine Lieben.“"],
+ ["Team Nordbahn","Ole Petersen","start","„Wer zuerst aus der Box kommt, sieht keinen Staub.“"],
+ ["Zwinger Grauhafen","Käpt’n Jensen","ausdauer","„Lange Strecken, lange Gesichter bei der Konkurrenz.“"],
+ ["Gestüt Lindenau","Dr. Agathe Lind","ausgewogen","„Die Zahlen lügen nicht.“"],
+ ["Rennstall Kranich","Fritz Kranich","tempo","„Vollgas!“"],
+ ["Die Sandkämper","Familie Brehm","start","„Klein, aber flink.“"],
+ ["Stall Ostermoor","Wilma Ostermann","ausgewogen","„Ruhig bleiben, Hund laufen lassen.“"],
+ ["Zwinger Feuerstein","Bruno Feuerstein","tempo","„Heute gewinnen wir!“"],
+ ["Haus Wehrsee","Gräfin Wehr","ausdauer","„Wir laufen nicht, wir schweben.“"],
+ ["Team Fehnhusen","Jan und Jule Tamm","start","„Zwei Köpfe, ein Plan.“"],
+ ["Stall Brunnstadt","Egon Brunner","ausgewogen","„Das war Pech, nächste Woche nicht.“"],
+ ["Zwinger Elster","Rita Elstner","tempo","„Was glänzt, gewinnt.“"],
+ ["Die Hohenwarter","Pfarrer Grundmann","ausdauer","„Wer langsam läuft, kommt auch an.“"],
+ ["Rennstall Altdeich","Hinnerk Deichmann","start","„Bei Gegenwind ist mein Hund vorn.“"],
+ ["Stall Kesselfeld","Lore Kessler","ausgewogen","„Alles eine Frage der Pflege.“"]
+];
+const PROGS={
+ ruhe:{n:"Ruhe",cost:0,fat:-30,g:{}},
+ sprint:{n:"Sprint",cost:50,fat:16,g:{spd:2.2}},
+ ausdauer:{n:"Ausdauer",cost:50,fat:16,g:{sta:2.2}},
+ start:{n:"Boxenstart",cost:40,fat:10,g:{stt:2.2}},
+ intensiv:{n:"Intensiv",cost:140,fat:32,g:{spd:1.5,sta:1.5,stt:1.5}}
+};
+const STAFF={
+ trainer:{n:"Trainer",tiers:[{n:"Keiner",w:0,v:1},{n:"Hilfstrainer",w:120,v:1.25},{n:"Cheftrainer",w:340,v:1.5}],desc:"Mehr Fortschritt im Training."},
+ pfleger:{n:"Pfleger",tiers:[{n:"Keiner",w:0,v:0},{n:"Pfleger",w:90,v:8},{n:"Pflegeteam",w:220,v:16}],desc:"Hunde erholen sich schneller, Form bleibt stabiler."},
+ vet:{n:"Tierarzt",tiers:[{n:"Keiner",w:0,v:1},{n:"Vertragstierarzt",w:150,v:.5}],desc:"Halb so viele Verletzungen, schnellere Heilung."}
+};
+const STAFFNAMES={trainer:["Gustav Ehlers","Inge Marten","Paul Wendt"],pfleger:["Lisa Haak","Karl Böhm","Mia Rauch"],vet:["Dr. Ruth Feld","Dr. Anton Kern"]};
+const SPONS=["Pfotenkraft Futter","Moorbacher Bräu","Autohaus Lindner","Elektro Kranich","Bäckerei Sommer","Kesselfelder Sparkasse","Reisebüro Fernweh","Knochenland"];
+const WEATHER=[["Sonne","gut"],["Bewölkt","gut"],["Bewölkt","gut"],["Regen","schwer"],["Regen","schwer"],["Frost","hart"]];
+
+/* ============ Zustand ============ */
+let S=null;
+const KEY="bahnfieber-v2";
+function nid(){return ++S.nextId}
+function dogName(){return pick(ADJ)+" "+pick(NOUN)}
+function rating(d){return d.spd*.5+d.sta*.3+d.stt*.2}
+function grade(p){return p>=85?"A":p>=72?"B":p>=60?"C":p>=48?"D":"E"}
+function wk(){return S.season*100+S.week}
+
+function genDog(lo,hi,style){
+  const r=rnd(lo,hi);
+  const pot=clamp(r+rnd(3,22),r+2,97);
+  const s={spd:r+rnd(-7,7),sta:r+rnd(-7,7),stt:r+rnd(-7,7)};
+  if(style==="tempo"){s.spd+=6;s.sta-=4}
+  if(style==="ausdauer"){s.sta+=6;s.spd-=3}
+  if(style==="start"){s.stt+=7;s.sta-=3}
+  for(const k in s)s[k]=clamp(s[k],8,pot);
+  const coat=pick(COATS);
+  const d={id:nid(),name:dogName(),sex:Math.random()<.5?"R":"H",age:ri(2,6),coat:coat[0],coatN:coat[1],
+    ...s,pot,form:ri(40,62),fat:ri(0,18),inj:0,preg:0,pregBy:null,wins:0,places:0,starts:0,earn:0,hist:[],ran:0,train:"ruhe",
+    sire:null,dam:null,value:0,lastValue:0};
+  d.value=d.lastValue=value(d);
+  return d;
+}
+function value(d){
+  const r=rating(d);
+  let v=Math.pow(Math.max(r,10),2.6)/18;
+  const af=[.3,.75,1.15,1.1,1,.85,.6,.35,.2,.1][d.age]??.08;
+  v*=af; v*=1+(d.pot-r)/80; v*=1+Math.min(d.wins,25)*.025; v*=.85+d.form/100*.3;
+  if(d.inj)v*=.7;
+  return Math.max(50,Math.round(v/10)*10);
+}
+function rivalById(id){return S.rivals.find(r=>r.id===id)}
+function dogById(id){
+  let d=S.dogs.find(x=>x.id===id); if(d)return d;
+  for(const r of S.rivals){d=r.dogs.find(x=>x.id===id);if(d)return d}
+  return null;
+}
+
+function newGame(){
+  S={v:2,nextId:0,season:1,week:1,cash:4000,debt:0,league:3,kennel:"Dein Zwinger",
+     dogs:[],rivals:[],market:[],studs:[],races:[],log:[],bets:[],
+     staff:{trainer:0,pfleger:0,vet:0},staffNames:{},sponsor:null,offers:[],
+     pts:0,seasonStats:null,history:[],view:"zwinger",raceTab:3,sound:true,over:false,seenHelp:false};
+  for(const k in STAFFNAMES)S.staffNames[k]=STAFFNAMES[k].map(n=>n);
+  // Rivalen: 5 in Liga 3, 6 in Liga 2, 6 in Liga 1
+  const order=shuffle(STABLES.map((s,i)=>i));
+  order.forEach((si,i)=>{
+    const lg=i<5?3:i<11?2:1, st=STABLES[si];
+    const r={id:"r"+si,name:st[0],owner:st[1],style:st[2],quote:st[3],league:lg,pts:0,dogs:[]};
+    for(let k=0;k<3;k++){const d=genDog(LIG[lg].lo,LIG[lg].hi,r.style);d.hist=fakeHist(d,lg);r.dogs.push(d)}
+    S.rivals.push(r);
+  });
+  const starter=genDog(37,40,"ausgewogen"); starter.age=3; starter.pot=67; starter.name="Kleine Lunte"; starter.sex="H"; starter.form=55;
+  starter.value=starter.lastValue=value(starter);
+  S.dogs.push(starter);
+  S.seasonStats=freshStats();
+  refreshMarket(true); refreshLots(); refreshStuds(); makeOffers();
+  genWeek();
+  log("Willkommen im Jahr 1986! Dein Zwinger startet in der 3. Liga mit einer Hündin und 4.000 DM.");
+  save();
+}
+function freshStats(){return {prize:0,betIn:0,betOut:0,wins:0,top3:0,starts:0,costs:0,sponsor:0}}
+function fakeHist(d,lg){const L=LIG[lg],rel=(rating(d)-L.lo)/(L.hi-L.lo);const h=[];for(let i=0;i<5;i++)h.push(clamp(Math.round(6-rel*5+gauss()*1.4),1,6));return h}
+function log(m){S.log.unshift({t:`${1985+S.season} W${S.week}`,m});if(S.log.length>250)S.log.length=250}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const t=localStorage.getItem(KEY);if(t){const o=JSON.parse(t);if(o&&o.v===2)return o}}catch(e){}return null}
+
+/* ============ Markt, Deckrüden, Sponsoren ============ */
+function refreshMarket(all){
+  const keep=all?[]:S.market.filter(()=>Math.random()<.5);
+  const lg=S.league;
+  while(keep.length<7){
+    const band=Math.random();
+    const lo=band<.45?LIG[3].lo:band<.8?LIG[2].lo-4:LIG[Math.max(1,lg-1)].lo-6;
+    const hi=band<.45?LIG[3].hi:band<.8?LIG[2].hi:LIG[Math.max(1,lg-1)].hi-4;
+    const d=genDog(lo,hi,pick(["tempo","ausdauer","start","ausgewogen"]));
+    d.price=Math.round(value(d)*rnd(1.05,1.25)/10)*10;
+    d.estPot=clamp(d.pot+gauss()*7,20,99);
+    keep.push(d);
+  }
+  S.market=keep;
+}
+function refreshStuds(){
+  S.studs=[];
+  for(let i=0;i<3;i++){const d=genDog(50+i*8,62+i*9,pick(["tempo","ausdauer","start","ausgewogen"]));d.sex="R";d.age=ri(4,7);d.fee=Math.round((Math.pow(d.pot,2)/9)/50)*50;S.studs.push(d)}
+}
+function makeOffers(){
+  const f={1:4,2:2,3:1}[S.league];
+  const types=shuffle([
+    {type:"wins",n:ri(2,4)+(3-S.league)},
+    {type:"top3",n:ri(6,9)},
+    {type:"rank",n:S.league===1?3:2},
+    {type:"wins",n:ri(4,6)}
+  ]).slice(0,3);
+  const names=shuffle(SPONS.slice());
+  S.offers=types.map((g,i)=>{
+    const hard=g.type==="rank"?1.6:g.type==="wins"?(g.n>=5?1.4:1):1;
+    return {name:names[i],weekly:Math.round(ri(90,160)*f/10)*10,goal:g,bonus:Math.round(ri(1500,2500)*f*hard/100)*100};
+  });
+}
+function goalText(g){return g.type==="wins"?`${g.n} Siege in dieser Saison`:g.type==="top3"?`${g.n} Platzierungen unter den ersten 3`:`Saison auf Tabellenplatz ${g.n} oder besser beenden`}
+function goalProg(g){
+  if(g.type==="wins")return [S.seasonStats.wins,g.n];
+  if(g.type==="top3")return [S.seasonStats.top3,g.n];
+  const rk=table(S.league).findIndex(t=>t.me)+1;return [rk,g.n];
+}
+function goalMet(g){const [a,b]=goalProg(g);return g.type==="rank"?a<=b:a>=b}
+
+/* ============ Rennwoche ============ */
+function stablesOf(lg){
+  const arr=S.rivals.filter(r=>r.league===lg).map(r=>({kind:"R",rid:r.id}));
+  if(lg===S.league)arr.push({kind:"P"});
+  return arr;
+}
+function genWeek(){
+  S.races=[]; S.bets=[];
+  const day=pick(WEATHER);
+  for(const lg of [3,2,1]){
+    const used={};
+    for(let k=0;k<2;k++){
+      const w=Math.random()<.65?day:pick(WEATHER);
+      const slots=shuffle(stablesOf(lg));
+      for(const s of slots){
+        if(s.kind==="R"){
+          const r=rivalById(s.rid);
+          const avail=r.dogs.filter(d=>!d.inj&&d.age>=2&&!(used[d.id]));
+          avail.sort((a,b)=>a.fat-b.fat);
+          const d=avail[0]||r.dogs[0]; used[d.id]=1; s.dogId=d.id;
+        }
+      }
+      const L=LIG[lg];
+      const guest=genDog(L.lo,L.hi-4,"ausgewogen"); guest.hist=fakeHist(guest,lg); guest.name=guest.name; guest.guest=true;
+      const race={id:"w"+wk()+"-"+lg+"-"+k,league:lg,no:k+1,name:`${pick(RACEN[lg])} ${pick(TOWNS)}`,dist:pick([380,480,480,640,710]),
+        weather:w[0],cond:w[1],slots,guest,entry:null,done:false,result:null,odds:null,bias:{}};
+      computeOdds(race);
+      S.races.push(race);
+    }
+  }
+}
+function participants(race){
+  return race.slots.map(s=>{
+    if(s.kind==="R")return dogById(s.dogId);
+    return race.entry?dogById(race.entry):race.guest;
+  });
+}
+function ownerOf(race,i){
+  const s=race.slots[i];
+  if(s.kind==="R")return rivalById(s.rid).name;
+  return race.entry?S.kennel:"Gaststarter";
+}
+
+/* ============ Rennsimulation ============ */
+function runSim(dogs,dist,cond,o={}){
+  const dt=o.dt||1/30, rec=!!o.record, bias=o.bias||null, n=dogs.length;
+  const heavy=cond==="schwer", hard=cond==="hart";
+  const R=dogs.map((d,i)=>{
+    const fit=1-d.fat/1100+(d.form-50)/2500;
+    const day=1+gauss()*.026;
+    const b=bias?bias[i]:1;
+    let vmax=(13.6+d.spd*.052)*fit*day*b*(heavy?.955:hard?1.02:1);
+    const injP=o.noInj?0:(.004+Math.max(0,d.fat-60)/900+(hard?.012:0))*(o.vetMul?o.vetMul[i]:1);
+    return {x:0,v:0,vmax,acc:3.2+d.stt*.065,endur:(150+d.sta*4.3)*(heavy?.84:1),k:.2+(100-d.sta)/900,fin:null,bumpUntil:-1,
+      injAt:Math.random()<injP?rnd(60,dist-30):null,injured:false};
+  });
+  const ev=[];
+  const bump=Math.random()<.4?{who:Math.floor(Math.random()*n),at:rnd(35,110),dur:rnd(.4,1.1)}:null;
+  const frames=[]; let t=0, done=0, last=0;
+  while(t<150){
+    t+=dt;
+    for(let i=0;i<n;i++){
+      const r=R[i];
+      let tg=r.vmax;
+      if(r.x>r.endur)tg*=Math.max(.72,1-r.k*(r.x-r.endur)/400);
+      if(r.fin!==null)tg=Math.max(3,r.vmax*.45);
+      if(bump&&bump.who===i&&r.x>=bump.at&&r.bumpUntil<0){r.bumpUntil=t+bump.dur;ev.push({t,type:"bump",who:i})}
+      if(t<r.bumpUntil)tg*=.55;
+      if(r.injAt!==null&&r.x>=r.injAt&&!r.injured){r.injured=true;ev.push({t,type:"inj",who:i})}
+      if(r.injured)tg*=.5;
+      r.v+=(tg-r.v)*Math.min(1,r.acc*dt/5);
+      if(!o.quiet)r.v*=1+gauss()*.004;
+      const px=r.x; r.x+=r.v*dt;
+      if(r.fin===null&&r.x>=dist){r.fin=t-dt*(r.x-dist)/(r.x-px);done++;last=t}
+    }
+    if(rec){const f=new Float32Array(n);for(let i=0;i<n;i++)f[i]=R[i].x;frames.push(f)}
+    if(done===n&&(!rec||t>last+2.2))break;
+  }
+  const order=R.map((r,i)=>i).sort((a,b)=>R[a].fin-R[b].fin);
+  return {order,fin:R.map(r=>r.fin),inj:R.map(r=>r.injured),frames,ev,dt};
+}
+function comboOdds(race,arr){
+  // Harville-Formel aus den Siegchancen des Buchmachers
+  const wp=race.wp||race.odds.map(o=>.85/o.w);
+  const sum=wp.reduce((a,b)=>a+b,0), q=wp.map(x=>x/sum);
+  let p=1, used=0;
+  for(const i of arr){p*=q[i]/Math.max(.02,1-used);used+=q[i]}
+  return clamp(Math.round(.78/Math.max(p,1e-4)*10)/10,2,arr.length===2?250:999);
+}
+function computeOdds(race){
+  const P=participants(race);
+  const bias=P.map(d=>race.bias[d.id]??(race.bias[d.id]=1+gauss()*.03));
+  const N=400, win=new Array(6).fill(0), plc=new Array(6).fill(0), ex={}, tr={};
+  for(let k=0;k<N;k++){
+    const r=runSim(P,race.dist,race.cond,{dt:.1,bias,noInj:true,quiet:true});
+    const o=r.order;
+    win[o[0]]++; plc[o[0]]++; plc[o[1]]++;
+    const k2=o[0]+"-"+o[1], k3=k2+"-"+o[2]; ex[k2]=(ex[k2]||0)+1; tr[k3]=(tr[k3]||0)+1;
+  }
+  race.wp=win.map(w=>(w+.5)/(N+3));
+  race.odds=P.map((d,i)=>({w:clamp(Math.round(.85/Math.max(win[i]/N,.012)*10)/10,1.2,70),p:clamp(Math.round(.85/Math.max(plc[i]/N,.03)*10)/10,1.05,30)}));
+}
+
+/* ============ Rennergebnis ============ */
+function applyRace(race,sim){
+  const P=participants(race);
+  race.done=true;
+  race.result={order:sim.order,fin:sim.fin,inj:sim.inj,names:P.map(d=>d.name),owners:P.map((d,i)=>ownerOf(race,i))};
+  const L=LIG[race.league];
+  const msgs=[];
+  sim.order.forEach((box,pl)=>{
+    const d=P[box], s=race.slots[box];
+    d.hist=(d.hist||[]).concat(pl+1).slice(-6);
+    if(d.guest)return;
+    d.starts++; if(pl===0)d.wins++; if(pl<3)d.places++;
+    d.fat=clamp(d.fat+12+race.dist/45,0,100);
+    d.form=clamp(d.form+(pl===0?8:pl<3?3:pl>3?-3:0),5,95);
+    d.ran=wk();
+    const prize=Math.round(L.purse*SPLIT[pl]); d.earn+=prize;
+    if(sim.inj[box]){
+      const vm=s.kind==="P"?STAFF.vet.tiers[S.staff.vet].v:1;
+      d.inj=Math.max(1,Math.round(ri(2,5)*vm));
+      if(s.kind==="P")msgs.push(`${d.name} hat sich im Rennen verletzt (${d.inj} Wochen Pause).`);
+    }
+    if(s.kind==="R"){rivalById(s.rid).pts+=PTS[pl]}
+    else if(race.entry){
+      S.pts+=PTS[pl]; S.cash+=prize; S.seasonStats.prize+=prize; S.seasonStats.starts++;
+      if(pl===0)S.seasonStats.wins++; if(pl<3)S.seasonStats.top3++;
+      msgs.push(`${d.name} wird ${pl+1}. im ${race.name}${prize?` und gewinnt ${dm(prize)}`:""}.`);
+      if(pl===0){
+        const beaten=race.slots.filter(x=>x.kind==="R").map(x=>rivalById(x.rid));
+        if(beaten.length&&Math.random()<.5){const rv=pick(beaten);msgs.push(`${rv.owner} (${rv.name}): ${rv.quote}`)}
+      }
+    }
+  });
+  // Wetten
+  let payout=0;
+  for(const b of S.bets.filter(b=>b.race===race.id)){
+    const o=sim.order;
+    const hit=b.type==="S"?o[0]===b.box:b.type==="P"?(o[0]===b.box||o[1]===b.box):b.type==="Z"?(o[0]===b.combo[0]&&o[1]===b.combo[1]):(o[0]===b.combo[0]&&o[1]===b.combo[1]&&o[2]===b.combo[2]);
+    b.done=true; b.won=hit?Math.round(b.stake*b.odds):0;
+    if(hit){payout+=b.won}
+  }
+  if(payout){S.cash+=payout;S.seasonStats.betOut+=payout;msgs.push(`Wettgewinn im ${race.name}: ${dm(payout)}.`)}
+  msgs.forEach(log);
+  return msgs;
+}
+
+/* ============ Wochenende ============ */
+function endWeek(){
+  const rep=[];
+  for(const race of S.races)if(!race.done){const sim=runSim(participants(race),race.dist,race.cond,{vetMul:vetMulFor(race)});applyRace(race,sim)}
+  const lost=S.bets.filter(b=>b.done&&!b.won).length;
+  // eigene Hunde
+  const tr=STAFF.trainer.tiers[S.staff.trainer].v, pf=STAFF.pfleger.tiers[S.staff.pfleger].v, vt=STAFF.vet.tiers[S.staff.vet].v;
+  let trainCost=0;
+  for(const d of S.dogs.slice()){
+    if(d.age<2){ // Welpe/Junghund: wächst von allein
+      for(const k of ["spd","sta","stt"])d[k]+=Math.max(0,(d.pot*.62-d[k])*.09);
+      d.fat=Math.max(0,d.fat-30);
+      continue;
+    }
+    if(d.inj>0){d.inj--; d.fat=Math.max(0,d.fat-30-pf); if(vt<1&&d.inj>0&&Math.random()<.5)d.inj--; if(d.inj===0)rep.push(`${d.name} ist wieder gesund.`); continue}
+    const p=PROGS[d.preg?"ruhe":d.train];
+    trainCost+=p.cost;
+    const gains=[];
+    for(const k in p.g){
+      const room=d.pot-d[k]; if(room<=0)continue;
+      let g=p.g[k]*(.45+room/40)*rnd(.6,1.3)*tr*(d.age>=6?.5:1)*(d.fat>70?.5:1);
+      g=Math.min(room,g); d[k]+=g; if(g>=.5)gains.push(`${{spd:"Tempo",sta:"Ausdauer",stt:"Antritt"}[k]} +${Math.round(g)}`);
+    }
+    if(gains.length)rep.push(`${d.name}: ${gains.join(", ")}`);
+    d.fat=clamp(d.fat+Math.max(0,p.fat),0,100);
+    if(p.fat>0){
+      const risk=(Math.max(0,d.fat-62)/110+(d.train==="intensiv"?.025:0))*vt;
+      if(Math.random()<risk){d.inj=Math.max(1,Math.round(ri(1,4)*vt));rep.push(`${d.name} hat sich im Training verletzt (${d.inj} Wochen).`)}
+    }
+    d.fat=clamp(d.fat-22-pf+(p.fat<0?p.fat:0),0,100);
+    d.form=clamp(d.form+gauss()*5+(d.fat>70?-6:0)+(pf>0?2:0)+(50-d.form)*.08,5,95);
+    if(d.preg){d.preg--; if(d.preg===0)birth(d,rep)}
+  }
+  // Kosten
+  const upkeep=S.dogs.length*40;
+  const wages=Object.keys(S.staff).reduce((a,k)=>a+STAFF[k].tiers[S.staff[k]].w,0);
+  const interest=Math.round(S.debt*.015);
+  const spons=S.sponsor?S.sponsor.weekly:0;
+  S.cash+=spons-upkeep-wages-trainCost-interest;
+  S.seasonStats.costs+=upkeep+wages+trainCost+interest; S.seasonStats.sponsor+=spons;
+  rep.unshift(`Kosten: Futter ${dm(upkeep)}, Training ${dm(trainCost)}, Personal ${dm(wages)}${interest?`, Zinsen ${dm(interest)}`:""}${spons?`. Sponsor zahlt ${dm(spons)}.`:"."}`);
+  if(lost)rep.push(`${lost} Wettschein${lost>1?"e":""} verloren.`);
+  // Rivalen
+  for(const r of S.rivals)for(const d of r.dogs){
+    if(d.inj>0){d.inj--;d.fat=Math.max(0,d.fat-30);continue}
+    for(const k of ["spd","sta","stt"])d[k]+=Math.max(0,(d.pot-d[k])*.025);
+    d.fat=Math.max(0,d.fat-26); d.form=clamp(d.form+gauss()*5+(50-d.form)*.1,5,95);
+  }
+  // Werte
+  for(const d of S.dogs){d.lastValue=d.value;d.value=value(d)}
+  rep.forEach(log);
+  // Woche weiter
+  let seasonRep=null;
+  if(S.week>=WEEKS){seasonRep=endSeason()} else S.week++;
+  refreshMarket(false); refreshLots();
+  genWeek();
+  // Pleite?
+  if(S.cash<0){
+    const room=loanLimit()-S.debt;
+    if(room>0){const take=Math.min(room,Math.ceil(-S.cash/100)*100);S.debt+=take;S.cash+=take;rep.push(`Die Bank hat dein Konto automatisch mit ${dm(take)} Kredit ausgeglichen.`);log(`Automatischer Kredit: ${dm(take)}.`)}
+    if(S.cash<0)S.over=true;
+  }
+  save();
+  return {rep,seasonRep};
+}
+function vetMulFor(race){return race.slots.map(s=>s.kind==="P"?STAFF.vet.tiers[S.staff.vet].v:1)}
+function loanLimit(){return {3:5000,2:12000,1:30000}[S.league]}
+function birth(m,rep){
+  const f=m.pregBy; const n=ri(1,3); const names=[];
+  for(let i=0;i<n;i++){
+    if(S.dogs.length>=KENNEL_MAX){rep.push(`Kein Platz im Zwinger: ein Welpe von ${m.name} wurde an einen Züchter abgegeben (+300 DM).`);S.cash+=300;continue}
+    const pot=clamp((m.pot+f.pot)/2+gauss()*6,30,99);
+    const avg=(rating(m)+rating(f))/2;
+    const coat=Math.random()<.5?[m.coat,m.coatN]:[f.coat,f.coatN];
+    const pup={id:nid(),name:dogName(),sex:Math.random()<.5?"R":"H",age:0,coat:coat[0],coatN:coat[1],pot,form:55,fat:0,inj:0,preg:0,pregBy:null,
+      wins:0,places:0,starts:0,earn:0,hist:[],ran:0,train:"ruhe",sire:f.name,dam:m.name};
+    for(const k of ["spd","sta","stt"])pup[k]=clamp(pot*.4+((m[k]+f[k])/2-avg)*.6+rnd(-3,3),5,pot);
+    pup.value=pup.lastValue=value(pup);
+    S.dogs.push(pup); names.push(pup.name);
+  }
+  m.pregBy=null;
+  if(names.length)rep.push(`${m.name} hat geworfen: ${names.join(", ")}. Willkommen im Zwinger!`);
+}
+function table(lg){
+  const t=S.rivals.filter(r=>r.league===lg).map(r=>({id:r.id,name:r.name,owner:r.owner,pts:r.pts}));
+  if(lg===S.league)t.push({id:"P",name:S.kennel,owner:"Du",pts:S.pts,me:true});
+  return t.sort((a,b)=>b.pts-a.pts||(a.me?-1:b.me?1:0));
+}
+function endSeason(){
+  const rep=[]; const ss=S.seasonStats;
+  const tabs={1:table(1),2:table(2),3:table(3)};
+  const myRank=tabs[S.league].findIndex(t=>t.me)+1;
+  const bonus=LIG[S.league].bonus[myRank-1]||0;
+  rep.push(`Du beendest die Saison ${1985+S.season} auf Platz ${myRank} der ${LIG[S.league].name}.`);
+  if(bonus){S.cash+=bonus;rep.push(`Saisonprämie: ${dm(bonus)}.`)}
+  if(S.sponsor){
+    if(goalMet(S.sponsor.goal)){S.cash+=S.sponsor.bonus;rep.push(`${S.sponsor.name}: Ziel erreicht! Bonus ${dm(S.sponsor.bonus)}.`)}
+    else rep.push(`${S.sponsor.name}: Ziel verfehlt, kein Bonus. Der Vertrag endet.`);
+    S.sponsor=null;
+  }
+  // Auf- und Abstieg
+  const moves=[];
+  for(const lg of [1,2,3]){
+    const t=tabs[lg];
+    if(lg>1)t.slice(0,2).forEach(e=>moves.push([e,lg-1]));
+    if(lg<3)t.slice(-2).forEach(e=>moves.push([e,lg+1]));
+  }
+  let myMove=0;
+  for(const [e,to] of moves){
+    if(e.me){myMove=to<S.league?1:-1;S.league=to}
+    else rivalById(e.id).league=to;
+  }
+  if(myMove>0)rep.push(`Aufstieg! Nächste Saison läufst du in der ${LIG[S.league].name}.`);
+  if(myMove<0)rep.push(`Abstieg. Nächste Saison läufst du in der ${LIG[S.league].name}.`);
+  S.history.push({season:S.season,league:S.league+(myMove>0?1:myMove<0?-1:0),rank:myRank,prize:ss.prize,wins:ss.wins,bets:ss.betOut-ss.betIn});
+  // Alter
+  for(const d of S.dogs.slice()){
+    d.age++;
+    if(d.age>=6)for(const k of ["spd","sta","stt"])d[k]=Math.max(5,d[k]-rnd(1.5,4.5));
+    if(d.age>=6)d.pot=Math.max(20,d.pot-3);
+    if(d.age>=9){S.dogs=S.dogs.filter(x=>x!==d);rep.push(`${d.name} geht mit ${d.age} Jahren in den Ruhestand (${d.wins} Siege).`)}
+    if(d.age===2)rep.push(`${d.name} ist jetzt alt genug für Rennen.`);
+    d.lastValue=d.value; d.value=value(d);
+  }
+  for(const r of S.rivals){
+    r.pts=0;
+    for(const d of r.dogs){d.age++;if(d.age>=6)for(const k of ["spd","sta","stt"])d[k]=Math.max(5,d[k]-rnd(1.5,4.5))}
+    r.dogs=r.dogs.filter(d=>d.age<8&&rating(d)>LIG[r.league].lo-8);
+    // Ställe passen sich ihrer Liga an
+    const L=LIG[r.league];
+    while(r.dogs.length<3){const d=genDog(L.lo,L.hi,r.style);d.age=ri(2,3);d.hist=fakeHist(d,r.league);r.dogs.push(d)}
+    r.dogs.sort((a,b)=>rating(a)-rating(b));
+    if(rating(r.dogs[0])<L.lo){const d=genDog(L.lo,L.hi,r.style);d.age=2;d.hist=fakeHist(d,r.league);r.dogs[0]=d}
+  }
+  S.pts=0; S.season++; S.week=1; S.seasonStats=freshStats();
+  refreshStuds(); makeOffers();
+  rep.forEach(log);
+  return {rep,tabs,myRank};
+}
+
+/* ============ Aktionen ============ */
+let modalState=null;
+const ACT={
+  nav(d){S.view=d.v;save();render();window.scrollTo(0,0)},
+  rtab(d){S.raceTab=+d.l;save();render()},
+  buy(d){
+    const m=S.market.find(x=>x.id===+d.id); if(!m)return;
+    if(S.dogs.length>=KENNEL_MAX)return toast("Dein Zwinger ist voll (8 Plätze).");
+    if(S.cash<m.price)return toast("Dafür reicht dein Geld nicht.");
+    S.cash-=m.price; S.market=S.market.filter(x=>x!==m);
+    delete m.estPot; m.boughtFor=m.price; delete m.price; m.train="ruhe";
+    S.dogs.push(m); log(`Gekauft: ${m.name} für ${dm(m.boughtFor)}.`); save(); render();
+  },
+  sell(d){
+    const dog=S.dogs.find(x=>x.id===+d.id); if(!dog)return;
+    if(inRaceEntry(dog.id))return toast("Der Hund ist für ein Rennen gemeldet. Melde ihn zuerst ab.");
+    const p=sellPrice(dog);
+    openConfirm(`${dog.name} verkaufen?`,`Ein Händler zahlt ${dm(p)}.`,"Verkaufen",()=>{
+      S.cash+=p; S.dogs=S.dogs.filter(x=>x!==dog); log(`Verkauft: ${dog.name} für ${dm(p)}.`); save(); render();
+    });
+  },
+  train(d){const dog=S.dogs.find(x=>x.id===+d.id);if(dog){dog.train=d.p;save();render()}},
+  allTrain(d){for(const dog of S.dogs)if(dog.age>=2&&!dog.inj&&!dog.preg)dog.train=d.p;save();render()},
+  enter(d){
+    const race=S.races.find(r=>r.id===d.r); const sel=$("entry-"+d.r); if(!race||!sel)return;
+    const id=+sel.value; if(!id)return;
+    const L=LIG[race.league];
+    if(S.cash<L.fee)return toast("Dafür reicht dein Geld nicht.");
+    if(S.bets.some(b=>b.race===race.id))return toast("Auf dieses Rennen laufen schon Wetten. Melden geht nur vor der ersten Wette.");
+    race.entry=id; S.cash-=L.fee; S.seasonStats.costs+=L.fee; computeOdds(race); save(); render();
+  },
+  withdraw(d){
+    const race=S.races.find(r=>r.id===d.r); if(!race||!race.entry)return;
+    if(S.bets.some(b=>b.race===race.id))return toast("Auf dieses Rennen laufen schon Wetten.");
+    race.entry=null; S.cash+=LIG[race.league].fee; S.seasonStats.costs-=LIG[race.league].fee; computeOdds(race); save(); render();
+  },
+  bet(d){
+    const race=S.races.find(r=>r.id===d.r); if(!race||race.done)return;
+    const inp=$("stake-"+race.id); const stake=Math.round(+(inp&&inp.value)||0);
+    if(stake<10)return toast("Mindesteinsatz sind 10 DM.");
+    if(stake>S.cash)return toast("So viel Geld hast du nicht.");
+    const box=+d.b, odds=d.t==="S"?race.odds[box].w:race.odds[box].p;
+    S.cash-=stake; S.seasonStats.betIn+=stake;
+    S.bets.push({id:nid(),race:race.id,box,type:d.t,stake,odds,name:participants(race)[box].name});
+    save(); render();
+  },
+  combo(d){
+    const race=S.races.find(r=>r.id===d.r); if(!race||race.done)return;
+    const a=[$("ex1-"+race.id).value,$("ex2-"+race.id).value,$("ex3-"+race.id).value].filter(v=>v!=="").map(Number);
+    const arr=d.t==="Z"?a.slice(0,2):a;
+    if(arr.length<(d.t==="Z"?2:3))return toast("Für die Dreierwette brauchst du auch einen Dritten.");
+    if(new Set(arr).size!==arr.length)return toast("Jeder Hund darf nur einmal vorkommen.");
+    const inp=$("stake-"+race.id); const stake=Math.round(+(inp&&inp.value)||0);
+    if(stake<10)return toast("Mindesteinsatz sind 10 DM.");
+    if(stake>S.cash)return toast("So viel Geld hast du nicht.");
+    const P=participants(race);
+    S.cash-=stake; S.seasonStats.betIn+=stake;
+    S.bets.push({id:nid(),race:race.id,type:d.t,combo:arr,stake,odds:comboOdds(race,arr),name:arr.map(i=>`${i+1} ${P[i].name}`).join(" → ")});
+    save(); render();
+  },
+  unbet(d){
+    const b=S.bets.find(x=>x.id===+d.id); if(!b||b.done)return;
+    S.cash+=b.stake; S.seasonStats.betIn-=b.stake; S.bets=S.bets.filter(x=>x!==b); save(); render();
+  },
+  run(d){const race=S.races.find(r=>r.id===d.r);if(race&&!race.done)startRace(race,d.q==="1")},
+  endweek(){
+    const open=S.races.filter(r=>!r.done).length;
+    const go=()=>{const res=endWeek();showWeekReport(res)};
+    const mine=S.races.filter(r=>!r.done&&r.entry).length;
+    if(mine)openConfirm("Woche beenden?",`Noch ${open} Rennen offen, ${mine} davon mit deinem Hund. Sie laufen dann ohne Zuschauen.`,"Woche beenden",go);
+    else go();
+  },
+  loan(d){const a=+d.a;if(S.debt+a>loanLimit())return toast("Mehr Kredit gibt die Bank nicht.");S.debt+=a;S.cash+=a;log(`Kredit aufgenommen: ${dm(a)}.`);save();render()},
+  repay(d){const a=Math.min(+d.a,S.debt);if(a<=0)return;if(S.cash<a)return toast("Dafür reicht dein Geld nicht.");S.debt-=a;S.cash-=a;log(`Kredit getilgt: ${dm(a)}.`);save();render()},
+  staff(d){
+    const k=d.k,t=+d.t; S.staff[k]=t;
+    log(t?`${STAFF[k].tiers[t].n} eingestellt: ${S.staffNames[k][Math.min(t-1,S.staffNames[k].length-1)]}.`:`${STAFF[k].n} entlassen.`);
+    save(); render();
+  },
+  sponsor(d){
+    const o=S.offers[+d.i]; if(!o||S.sponsor)return;
+    S.sponsor=o; S.offers=[]; log(`Sponsorvertrag mit ${o.name}: ${dm(o.weekly)} pro Woche, Ziel: ${goalText(o.goal)}.`); save(); render();
+  },
+  breed(){
+    const m=S.dogs.find(x=>x.id===+$("dam").value), fv=$("sire").value;
+    if(!m)return toast("Wähle eine Hündin.");
+    let f=null,fee=0;
+    if(fv.startsWith("s")){f=S.studs.find(x=>x.id===+fv.slice(1));fee=f?f.fee:0}else f=S.dogs.find(x=>x.id===+fv);
+    if(!f)return toast("Wähle einen Rüden.");
+    const cost=fee+250;
+    if(S.cash<cost)return toast("Dafür reicht dein Geld nicht.");
+    if(inRaceEntry(m.id))return toast("Die Hündin ist für ein Rennen gemeldet.");
+    S.cash-=cost; m.preg=4; m.pregBy={name:f.name,pot:f.pot,spd:f.spd,sta:f.sta,stt:f.stt,coat:f.coat,coatN:f.coatN}; m.train="ruhe";
+    log(`${m.name} wurde von ${f.name} gedeckt (${dm(cost)}). Wurf in 4 Wochen.`); save(); render();
+  },
+  rename(d){
+    const dog=S.dogs.find(x=>x.id===+d.id); if(!dog)return;
+    openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Umbenennen</h3></div><form class="wbody" id="renForm">
+      <label for="renIn">Neuer Name für ${esc(dog.name)}</label><input type="text" id="renIn" maxlength="22" value="${esc(dog.name)}">
+      <div class="row"><button class="btn def" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button></div></form></section>`);
+    const f=$("renForm"); $("renIn").focus();
+    f.addEventListener("submit",e=>{e.preventDefault();const v=$("renIn").value.trim();if(v){dog.name=v;save()}closeModal();render()});
+  },
+  kname(){
+    openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Zwingername</h3></div><form class="wbody" id="knForm">
+      <label for="knIn">Wie heißt dein Zwinger?</label><input type="text" id="knIn" maxlength="26" value="${esc(S.kennel)}">
+      <div class="row"><button class="btn def" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button></div></form></section>`);
+    $("knIn").focus();
+    $("knForm").addEventListener("submit",e=>{e.preventDefault();const v=$("knIn").value.trim();if(v){S.kennel=v;save()}closeModal();render()});
+  },
+  vet(d){
+    const dog=S.dogs.find(x=>x.id===+d.id); if(!dog||!dog.inj)return;
+    const c=dog.inj*120; if(S.cash<c)return toast("Dafür reicht dein Geld nicht.");
+    S.cash-=c; S.seasonStats.costs+=c; dog.inj=Math.max(0,dog.inj-2); log(`Tierklinik für ${dog.name}: ${dm(c)}.`); save(); render();
+  },
+  alot(d){
+    const lot=S.lots.find(l=>l.id===+d.id); if(!lot)return;
+    if(S.dogs.length>=KENNEL_MAX)return toast("Dein Zwinger ist voll (8 Plätze).");
+    runAuction(lot.dog,lot.start,"buy",lot);
+  },
+  abid(){
+    const A=modalState&&modalState.auction; if(!A||A.done||A.mode!=="buy"||A.leader==="P"||A.out)return;
+    const need=A.leader?A.price+stepOf(A.price):A.price;
+    if(S.cash<need)return toast("Dafür reicht dein Geld nicht.");
+    A.price=need; A.leader="P"; A.count=0; A.log.unshift(`Du bietest ${dm(need)}.`); tone(660,.08);
+    drawAuction(A); schedule(A,rnd(900,1500));
+  },
+  aout(){const A=modalState&&modalState.auction;if(!A||A.done)return;A.out=true;A.log.unshift("Du steigst aus.");drawAuction(A);schedule(A,500)},
+  asellgo(d){S.view="auktion";S.sellSel=+d.id;save();render();window.scrollTo(0,0)},
+  asell(){
+    const dog=S.dogs.find(x=>x.id===+$("aSellDog").value); if(!dog)return;
+    if(inRaceEntry(dog.id))return toast("Der Hund ist für ein Rennen gemeldet. Melde ihn zuerst ab.");
+    if(S.cash<50)return toast("Die Einliefergebühr von 50 DM kannst du nicht zahlen.");
+    const reserve=Math.max(0,Math.round(+$("aReserve").value||0));
+    runAuction(dog,Math.max(100,Math.round(dog.value*.5/50)*50),"sell",{reserve});
+  },
+  sound(){S.sound=!S.sound;save();render()},
+  newgame(){openConfirm("Neues Spiel starten?","Dein aktueller Spielstand wird gelöscht.","Neu starten",()=>{newGame();render()})},
+  close(){closeModal();render()},
+  skip(){if(modalState&&modalState.anim)modalState.anim.skip=true},
+  help(){S.view="hilfe";render()}
+};
+function inRaceEntry(id){return S.races.some(r=>!r.done&&r.entry===id)}
+function sellPrice(d){return Math.round(d.value*.85/10)*10}
+
+/* ============ Auktion ============ */
+const SELLERS=["Nachlass eines Züchters","Privatverkauf","Zwinger aus Holland","Hobbyzüchter vom Land"];
+function refreshLots(){
+  S.lots=[];
+  const sellers=shuffle(S.rivals.slice());
+  for(let i=0;i<3;i++){
+    const b=Math.random(), lg=b<.4?3:b<.8?2:1;
+    const d=genDog(LIG[lg].lo-3,LIG[lg].hi,pick(["tempo","ausdauer","start","ausgewogen"]));
+    d.hist=fakeHist(d,lg); d.estPot=clamp(d.pot+gauss()*7,20,99);
+    S.lots.push({id:nid(),dog:d,start:Math.max(100,Math.round(d.value*.5/50)*50),seller:Math.random()<.6?sellers[i].name:pick(SELLERS)});
+  }
+}
+function stepOf(p){return p<1000?50:p<5000?100:250}
+function giveToRival(r,d){
+  if(!d.hist||!d.hist.length)d.hist=fakeHist(d,r.league);
+  delete d.estPot; r.dogs.push(d);
+  const busy=new Set(); for(const race of S.races)if(!race.done)for(const sl of race.slots)if(sl.dogId)busy.add(sl.dogId);
+  while(r.dogs.length>3){
+    const c=r.dogs.filter(x=>x!==d&&!busy.has(x.id)).sort((a,b)=>rating(a)-rating(b))[0];
+    if(!c)break; r.dogs=r.dogs.filter(x=>x!==c);
+  }
+}
+function runAuction(dog,start,mode,lot){
+  const bidders=shuffle(S.rivals.slice()).slice(0,mode==="sell"?ri(3,5):ri(2,4))
+    .map(r=>({r,max:Math.round(dog.value*rnd(mode==="sell"?.7:.6,mode==="sell"?1.35:1.4)/50)*50}));
+  const A={dog,mode,lot,price:start,leader:null,bidders,count:0,log:[`Ausruf: ${dm(start)}. Wer bietet?`],done:false,timer:null,out:false,reserve:mode==="sell"?(lot.reserve||0):0};
+  modalState={lock:true,auction:A};
+  drawAuction(A); schedule(A,1300);
+}
+function schedule(A,ms){clearTimeout(A.timer);A.timer=setTimeout(()=>auctionTick(A),ms)}
+function auctionTick(A){
+  if(A.done||!modalState||modalState.auction!==A)return;
+  const need=A.leader?A.price+stepOf(A.price):A.price;
+  const cand=A.bidders.filter(b=>b!==A.leader&&b.max>=need);
+  if(cand.length&&Math.random()<(A.count===0?.85:.55)){
+    const b=pick(cand); A.price=need; A.leader=b; A.count=0;
+    A.log.unshift(`${b.r.name} bietet ${dm(need)}.`); tone(440,.08);
+    drawAuction(A); schedule(A,rnd(700,1400)); return;
+  }
+  A.count++;
+  if(A.count<3){A.log.unshift(`${dm(A.price)} ${A.count===1?"zum Ersten":"zum Zweiten"} …`);tone(220,.1);drawAuction(A);schedule(A,1200);return}
+  finishAuction(A);
+}
+function finishAuction(A){
+  A.done=true; const d=A.dog;
+  if(A.mode==="buy"){
+    S.lots=S.lots.filter(l=>l.id!==A.lot.id);
+    if(A.leader==="P"){
+      S.cash-=A.price; delete d.estPot; d.boughtFor=A.price; d.train="ruhe"; d.hist=[];
+      S.dogs.push(d); A.res=`Zum Dritten! Verkauft an dich für ${dm(A.price)}.`;
+      log(`Auktion: ${d.name} für ${dm(A.price)} ersteigert.`); fanfare();
+    } else if(A.leader){
+      giveToRival(A.leader.r,d); A.res=`Zum Dritten! Verkauft an ${A.leader.r.name} für ${dm(A.price)}.`;
+      log(`Auktion: ${d.name} ging für ${dm(A.price)} an ${A.leader.r.name}.`);
+    } else A.res="Kein Gebot. Das Los wird zurückgezogen.";
+  } else {
+    if(A.leader&&A.price>=A.reserve){
+      const net=Math.round(A.price*.95);
+      S.cash+=net; S.dogs=S.dogs.filter(x=>x!==d); d.hist=d.hist||[]; giveToRival(A.leader.r,d);
+      A.res=`Zum Dritten! ${d.name} geht für ${dm(A.price)} an ${A.leader.r.name}. Nach 5 % Gebühr bekommst du ${dm(net)}.`;
+      log(`Auktion: ${d.name} für ${dm(A.price)} an ${A.leader.r.name} versteigert.`); fanfare();
+    } else {
+      S.cash-=50;
+      A.res=`${A.leader?`Das Höchstgebot von ${dm(A.price)} liegt unter deinem Mindestpreis.`:"Kein Gebot."} ${d.name} bleibt bei dir. Einliefergebühr 50 DM.`;
+      log(`Auktion: ${d.name} nicht verkauft (50 DM Gebühr).`);
+    }
+  }
+  modalState.lock=false; save(); drawAuction(A);
+}
+function drawAuction(A){
+  const d=A.dog, lead=A.leader==="P"?"Du":A.leader?A.leader.r.name:"noch kein Gebot";
+  const need=A.leader?A.price+stepOf(A.price):A.price;
+  const canBid=A.mode==="buy"&&!A.done&&!A.out&&A.leader!=="P";
+  const btns=A.done?`<button class="btn def" data-act="close">Weiter</button>`
+    :A.mode==="buy"?`<button class="btn def" data-act="abid" ${canBid?"":"disabled"}>Bieten: ${dm(need)}</button><button class="btn" data-act="aout" ${A.out||A.leader==="P"?"disabled":""}>Aussteigen</button><span class="small muted">Kasse ${dm(S.cash)}</span>`
+    :`<span class="muted">Die Rivalen bieten …</span>`;
+  openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Auktion · ${esc(d.name)}</h3></div><div class="wbody">
+    ${dogCard(d,"lot")}
+    <div class="row" style="justify-content:space-between"><span>Höchstbietender: <b>${esc(lead)}</b>${A.mode==="sell"&&A.reserve?`<br><span class="small">Mindestpreis ${dm(A.reserve)}</span>`:""}</span><span class="cash">${dm(A.price)}</span></div>
+    <div class="ticker" aria-live="polite">${esc(A.res||A.log[0])}</div>
+    <div class="row">${btns}</div>
+    <div class="log small">${A.log.slice(1,9).map(l=>`<div>${esc(l)}</div>`).join("")}</div></div></section>`);
+}
+function vAuktion(){
+  const lots=S.lots.length?`<div class="grid">${S.lots.map(l=>`<div class="stack" style="gap:6px">${dogCard(l.dog,"lot")}
+    <div class="card"><div class="small">Einlieferer: ${esc(l.seller)}</div><div class="row"><span>Ausruf <b>${dm(l.start)}</b></span><button class="btn def" style="margin-left:auto" data-act="alot" data-id="${l.id}" ${S.dogs.length>=KENNEL_MAX?"disabled":""}>Mitbieten</button></div></div></div>`).join("")}</div>`
+    :`<div class="note">Alle Lose dieser Woche sind versteigert. Nächste Woche kommen neue.</div>`;
+  const own=S.dogs.filter(d=>!inRaceEntry(d.id));
+  const sell=own.length?`<div class="row"><label for="aSellDog">Hund</label><select id="aSellDog">${own.map(d=>`<option value="${d.id}" ${S.sellSel===d.id?"selected":""}>${esc(d.name)} (Schätzwert ${dm(d.value)})</option>`).join("")}</select>
+      <label for="aReserve">Mindestpreis</label><input type="number" id="aReserve" min="0" step="50" value="0"> DM
+      <button class="btn def" data-act="asell">Einliefern und versteigern</button></div>
+      <p class="small muted">Gebühr: 5 % vom Zuschlag. Bleibt der Hund unverkauft, kostet das 50 DM. Ohne Mindestpreis geht er an das höchste Gebot, egal wie niedrig.</p>`
+    :`<p class="muted">Du hast keinen Hund, den du gerade einliefern kannst.</p>`;
+  return win("Auktionshaus Kesselfeld",`<p>Jede Woche kommen drei Hunde unter den Hammer. Die Rivalen bieten mit, und was sie ersteigern, läuft künftig gegen dich.</p>${lots}<h4>Eigenen Hund versteigern</h4>${sell}`);
+}
+
+/* ============ Modals ============ */
+function openModal(html){$("modal").innerHTML=`<div class="modal" role="dialog" aria-modal="true">${html}</div>`}
+function closeModal(){if(modalState&&modalState.anim)modalState.anim.stop=true;if(modalState&&modalState.auction)clearTimeout(modalState.auction.timer);modalState=null;$("modal").innerHTML=""}
+function openConfirm(title,text,okLabel,fn){
+  openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>${esc(title)}</h3></div><div class="wbody">
+    <p>${esc(text)}</p><div class="row"><button class="btn def" id="okBtn">${esc(okLabel)}</button><button class="btn" data-act="close">Abbrechen</button></div></div></section>`);
+  $("okBtn").onclick=()=>{closeModal();fn();if(!$("modal").innerHTML)render()};
+}
+let toastT=null;
+function toast(m){
+  let el=$("toast");
+  if(!el){el=document.createElement("div");el.id="toast";el.className="win";el.setAttribute("role","status");
+    el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 20px);z-index:30;padding:8px 14px;max-width:min(90vw,520px)";document.body.appendChild(el)}
+  el.textContent=m; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>el.hidden=true,2600);
+}
+function showWeekReport(res){
+  const r=res.rep.map(x=>`<div>${esc(x)}</div>`).join("");
+  let season="";
+  if(res.seasonRep){
+    const sr=res.seasonRep;
+    season=`<h4>Saisonbilanz</h4><div class="log">${sr.rep.map(x=>`<div>${esc(x)}</div>`).join("")}</div>`;
+  }
+  const over=S.over?`<div class="note"><b>Konkurs.</b> Die Bank gibt keinen Kredit mehr und dein Konto steht im Minus. Das Spiel ist vorbei.</div>`:"";
+  openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>${res.seasonRep?"Saisonende":"Wochenbericht"}</h3></div><div class="wbody">
+    ${over}${season}<h4>Woche</h4><div class="log">${r}</div>
+    <div class="row">${S.over?`<button class="btn def" data-act="newgame">Neues Spiel</button>`:`<button class="btn def" data-act="close">Weiter zu Saison ${1985+S.season}, Woche ${S.week}</button>`}</div></div></section>`);
+  render();
+}
+
+/* ============ Rennen mit Animation ============ */
+function startRace(race,quick){
+  const P=participants(race);
+  const sim=runSim(P,race.dist,race.cond,{record:!quick,vetMul:vetMulFor(race)});
+  const msgs=applyRace(race,sim); save();
+  if(quick){showResult(race,P,sim,msgs,null);return}
+  const legend=P.map((d,i)=>`<div><span class="chip" style="${chipStyle(i)}">${i+1}</span> ${esc(d.name)} <span class="muted small">${esc(ownerOf(race,i))}</span></div>`).join("");
+  openModal(`<section class="win"><div class="tbar"><span class="box"></span><h3>${esc(race.name)} · ${race.dist} m · ${race.weather}</h3></div><div class="wbody">
+    <canvas id="track" width="320" height="180"></canvas>
+    <div class="ticker" id="ticker" aria-live="polite">Die Hunde sind in den Boxen …</div>
+    <div class="order" id="order"></div>
+    <div class="legend">${legend}</div>
+    <div class="row" id="raceBtns"><button class="btn" data-act="skip">Zum Ziel springen</button></div>
+    <div id="resBox"></div></div></section>`);
+  modalState={anim:{skip:false,stop:false}};
+  animate(race,P,sim,msgs);
+}
+function chipStyle(i){return JACKET[i]==="stripe"?"background:repeating-linear-gradient(90deg,#141414 0 3px,#f4f4f4 3px 6px)":`background:${JACKET[i]};color:${i===2?"#000":"#fff"}`}
+
+let AC=null;
+function tone(f,d,type="square",vol=.04,when=0){
+  if(!S.sound)return;
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime+when;const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}
+}
+function fanfare(){[523,659,784,1046].forEach((f,i)=>tone(f,.18,"square",.04,i*.12))}
+
+function animate(race,P,sim,msgs){
+  const cv=$("track"), ctx=cv.getContext("2d");
+  const W=320,H=180,PPM=6,ANCH=210;
+  const st=modalState.anim;
+  const crowd=[];for(let i=0;i<4096;i++)crowd.push(["#d8c8a8","#e84040","#4060d0","#f0f0f0","#303030","#e0b040","#60a060"][(i*2654435761>>>7)%7]);
+  let cam=0, fi=0, t0=null, lastLead=-1, lastMsgT=-9, said100=false, saidStart=false, evI=0, finShown=false;
+  const tick=$("ticker"), ord=$("order");
+  const say=m=>{tick.textContent=m};
+  const evs=sim.ev.slice().sort((a,b)=>a.t-b.t);
+  const lens=m=>{const l=m/.065;return l<.3?"einer Nasenlänge":l<.75?"einem Kopf":l<1.5?"einer Länge":`${(Math.round(l*2)/2).toString().replace(".",",")} Längen`};
+  tone(880,.35,"square",.05); tone(660,.5,"square",.04,.4);
+  const total=sim.frames.length;
+  function draw(){
+    const f=sim.frames[Math.min(fi,total-1)];
+    let lead=0;for(let i=1;i<f.length;i++)if(f[i]>f[lead])lead=i;
+    const target=Math.min(f[lead],race.dist+12);
+    cam+= (target-cam)*.12;
+    const sx=x=>Math.round(ANCH+(x-cam)*PPM);
+    // Himmel und Tribüne
+    ctx.fillStyle="#6a88e0";ctx.fillRect(0,0,W,20);
+    ctx.fillStyle="#88a4ee";ctx.fillRect(0,14,W,6);
+    ctx.fillStyle="#3a3a44";ctx.fillRect(0,18,W,6);
+    ctx.fillStyle="#8a8a92";ctx.fillRect(0,24,W,34);
+    const off=Math.floor(cam*PPM*.5);
+    for(let y=26;y<56;y+=3)for(let x=0;x<W;x+=2){
+      const idx=((x+off)>>1)*7+y; const c=crowd[idx&4095];
+      ctx.fillStyle=c; ctx.fillRect(x,y+(((idx+fi>>3)&15)===0?-1:0),2,2);
+    }
+    ctx.fillStyle="#5a5a62";ctx.fillRect(0,56,W,3);
+    // Bahn
+    ctx.fillStyle="#c8995a";ctx.fillRect(0,62,W,112);
+    ctx.fillStyle=race.cond==="schwer"?"#a8784a":race.cond==="hart"?"#d8b888":"#b98a50";
+    const toff=Math.floor(cam*PPM);
+    for(let y=64;y<172;y+=4)for(let x=-(toff%9);x<W;x+=9){if(((x+toff)*31+y*17)%5===0)ctx.fillRect(x,y,2,1)}
+    if(race.cond==="hart"){ctx.fillStyle="rgba(255,255,255,.35)";for(let y=66;y<172;y+=7)for(let x=-(toff%13);x<W;x+=13)ctx.fillRect(x+(y%3),y,1,1)}
+    // Rail
+    ctx.fillStyle="#f4f4f4";ctx.fillRect(0,59,W,2);ctx.fillStyle="#9a9a9a";ctx.fillRect(0,61,W,1);
+    ctx.font="8px Silkscreen, monospace";ctx.textBaseline="top";
+    for(let m=0;m<=race.dist;m+=50){const x=sx(m);if(x<-20||x>W+20)continue;ctx.fillStyle="#f4f4f4";ctx.fillRect(x,48,2,13);ctx.fillStyle="#202020";ctx.fillRect(x-7,40,17,9);ctx.fillStyle="#f4f4f4";ctx.fillText(String(race.dist-m),x-6,41)}
+    // Startboxen
+    const bx=sx(-1);if(bx>-30&&bx<W+10){for(let i=0;i<6;i++){const y=66+i*17;ctx.fillStyle="#d0d0d0";ctx.fillRect(bx-12,y,12,15);ctx.fillStyle="#707070";ctx.fillRect(bx-12,y,12,2);ctx.fillRect(bx,y,1,15)}}
+    // Ziel
+    const fx=sx(race.dist);if(fx>-10&&fx<W+10){for(let y=62;y<174;y+=3)for(let c=0;c<2;c++){ctx.fillStyle=((y/3|0)+c)%2?"#111":"#fafafa";ctx.fillRect(fx+c*3,y,3,3)}ctx.fillStyle="#c81e1e";ctx.fillRect(fx-1,30,8,10);ctx.fillStyle="#fff";ctx.fillText("ZIEL",fx-8,22)}
+    // Hase
+    const hx=sx(Math.min(f[lead]+7+Math.min(fi*.02,4),race.dist+40));
+    ctx.fillStyle="#555";ctx.fillRect(hx,56,1,6);
+    ctx.fillStyle="#e8e2d6";ctx.fillRect(hx-4,52,7,4);ctx.fillRect(hx+2,50,3,3);ctx.fillRect(hx+3,47,1,3);ctx.fillRect(hx-5,53,2,2);
+    // Hunde
+    for(let i=0;i<6;i++){
+      const y=80+i*17, x=sx(f[i]);
+      const prev=sim.frames[Math.max(0,Math.min(fi,total-1)-1)][i];
+      const moving=f[i]-prev>.05;
+      const fr=moving?Math.floor(f[i]*1.3)%2:2;
+      drawDog(ctx,x,y,P[i].coat,JACKET[i],fr);
+    }
+    ctx.fillStyle="#2f7a3a";ctx.fillRect(0,174,W,6);
+    // Fortschritt
+    ctx.fillStyle="rgba(0,0,0,.55)";ctx.fillRect(8,3,W-16,6);
+    for(let i=0;i<6;i++){const px=8+Math.min(1,f[i]/race.dist)*(W-20);ctx.fillStyle=JACKET[i]==="stripe"?"#bbb":JACKET[i];ctx.fillRect(px,4,4,4)}
+    // Text
+    const tsim=fi*sim.dt;
+    if(!saidStart&&tsim>1.6){saidStart=true;say(`${P[lead].name} kommt am besten aus der Box!`);lastMsgT=tsim;lastLead=lead}
+    while(evI<evs.length&&evs[evI].t<=tsim){const e=evs[evI++];say(e.type==="bump"?`Rempler! ${P[e.who].name} verliert Boden.`:`Oh nein, ${P[e.who].name} lahmt und fällt zurück!`);lastMsgT=tsim}
+    if(saidStart&&lead!==lastLead&&tsim-lastMsgT>2.2&&f[lead]<race.dist){lastLead=lead;lastMsgT=tsim;say(pick([`${P[lead].name} übernimmt die Führung!`,`Jetzt führt ${P[lead].name}!`,`${P[lead].name} schiebt sich nach vorn!`]))}
+    if(!said100&&f[lead]>race.dist-100){said100=true;const s=[...f.keys()].sort((a,b)=>f[b]-f[a]);say(`Noch 100 Meter! ${P[s[0]].name} vor ${P[s[1]].name}!`);lastMsgT=tsim}
+    const s=[...f.keys()].sort((a,b)=>(sim.fin[a]!==null&&sim.fin[a]<=tsim?sim.fin[a]-1e4:0)-(sim.fin[b]!==null&&sim.fin[b]<=tsim?sim.fin[b]-1e4:0)||f[b]-f[a]);
+    ord.innerHTML=`<span class="muted">${tsim.toFixed(1).replace(".",",")} s</span> `+s.map(i=>`<span class="chip" style="${chipStyle(i)}">${i+1}</span>`).join(" ");
+    if(!finShown&&f[lead]>=race.dist){finShown=true;const a=sim.order[0],b=sim.order[1],m=sim.fin[b]-sim.fin[a];say(m<.04?`Zielfoto! ${P[a].name} hauchdünn vor ${P[b].name}!`:`${P[a].name} gewinnt mit ${lens(m)} Vorsprung!`);fanfare()}
+  }
+  function loop(ts){
+    if(st.stop)return;
+    if(t0===null)t0=ts;
+    if(st.skip){fi=total-1}else fi=Math.floor((ts-t0)/1000*1.5/sim.dt);
+    draw();
+    if(fi>=total-1){showResult(race,P,sim,msgs,true);return}
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+function drawDog(ctx,x,y,coat,jk,fr){
+  const P=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x+a,y+b,w,h)};
+  P(-13,-1,15,1,"rgba(0,0,0,.22)");
+  P(-15,-8,3,1,coat);P(-16,-7,1,2,coat);
+  P(-12,-9,11,3,coat);P(-4,-10,4,5,coat);P(-12,-8,3,3,coat);
+  if(jk==="stripe"){for(let k=0;k<6;k++)P(-10+k,-9,1,3,k%2?"#f4f4f4":"#141414")}else P(-10,-9,6,3,jk);
+  P(-1,-12,2,3,coat);P(0,-14,4,2,coat);P(4,-13,2,1,coat);P(0,-15,1,1,coat);P(2,-14,1,1,"#000");
+  const L=(pts)=>pts.forEach(p=>P(p[0],p[1],1,1,coat));
+  if(fr===0){L([[0,-5],[1,-4],[2,-3],[3,-2],[-2,-5],[-1,-4],[0,-3],[1,-2],[-12,-6],[-13,-5],[-14,-4],[-15,-3],[-11,-6],[-12,-5],[-13,-4],[-13,-3]])}
+  else if(fr===1){L([[-2,-5],[-3,-4],[-4,-3],[-4,-2],[-1,-5],[-2,-4],[-3,-3],[-10,-6],[-9,-5],[-8,-4],[-7,-3],[-11,-6],[-10,-5],[-9,-4],[-8,-2]])}
+  else{L([[-2,-5],[-2,-4],[-2,-3],[-2,-2],[-1,-5],[-1,-4],[-1,-3],[-1,-2],[-11,-6],[-11,-5],[-11,-4],[-11,-3],[-11,-2],[-10,-6],[-10,-3],[-10,-2]])}
+}
+function showResult(race,P,sim,msgs,inModal){
+  const rows=sim.order.map((box,pl)=>{
+    const t=sim.fin[box];
+    const me=race.slots[box].kind==="P"&&race.entry;
+    return `<tr class="${me?"me":""}"><td>${pl+1}.</td><td><span class="chip" style="${chipStyle(box)}">${box+1}</span></td><td>${esc(P[box].name)}${sim.inj[box]?' <span class="tag red">verletzt</span>':""}</td><td>${esc(ownerOf(race,box))}</td><td class="num">${t.toFixed(2).replace(".",",")} s</td><td class="num">${PTS[pl]}</td></tr>`}).join("");
+  const bets=S.bets.filter(b=>b.race===race.id);
+  const bl=bets.length?`<h4>Deine Wetten</h4><div class="log">${bets.map(b=>`<div>${BT[b.type]} auf ${esc(b.name)}, ${dm(b.stake)} zu ${qf(b.odds)}: ${b.won?`<b class="up">gewonnen, ${dm(b.won)}</b>`:`<span class="dn">verloren</span>`}</div>`).join("")}</div>`:"";
+  const html=`<h4>Ergebnis</h4><div class="tblwrap"><table><thead><tr><th>Platz</th><th>Box</th><th>Hund</th><th>Stall</th><th>Zeit</th><th>Pkt</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${msgs.length?`<div class="log">${msgs.map(m=>`<div>${esc(m)}</div>`).join("")}</div>`:""}${bl}
+    <div class="row"><button class="btn def" data-act="close">Weiter</button></div>`;
+  if(inModal&&$("resBox")){$("resBox").innerHTML=`<div class="wbody" style="padding:0">${html}</div>`;const rb=$("raceBtns");if(rb)rb.remove();$("resBox").scrollIntoView({block:"nearest"})}
+  else{openModal(`<section class="win"><div class="tbar"><span class="box"></span><h3>${esc(race.name)} · ${race.dist} m</h3></div><div class="wbody">${html}</div></section>`)}
+}
+
+/* ============ Ansichten ============ */
+const VIEWS=[["zwinger","Zwinger"],["training","Training"],["markt","Markt"],["auktion","Auktion"],["zucht","Zucht"],["rennen","Rennen"],["tabelle","Tabelle"],["buero","Büro"],["chronik","Chronik"],["hilfe","Hilfe"]];
+function win(title,body,extra=""){return `<section class="win" ${extra}><div class="tbar"><span class="box"></span><h2>${title}</h2></div><div class="wbody">${body}</div></section>`}
+function statRow(lbl,v,pot,showPot){
+  return `<div class="stat"><span>${lbl}</span><span class="bar pot">${showPot?`<i class="p" style="width:${pot}%"></i>`:""}<i style="width:${clamp(v,0,100)}%"></i></span><span class="num">${Math.round(v)}</span></div>`;
+}
+function formStr(h){return h&&h.length?h.slice(-5).join("-"):"–"}
+function statusTags(d){
+  const t=[];
+  if(d.age<2)t.push(`<span class="tag">Junghund</span>`);
+  if(d.inj)t.push(`<span class="tag red">verletzt, ${d.inj} W.</span>`);
+  if(d.preg)t.push(`<span class="tag">trächtig, ${d.preg} W.</span>`);
+  if(d.ran===wk())t.push(`<span class="tag">lief diese Woche</span>`);
+  if(inRaceEntry(d.id))t.push(`<span class="tag inv">gemeldet</span>`);
+  if(!d.inj&&d.fat>70)t.push(`<span class="tag red">erschöpft</span>`);
+  return t.join(" ");
+}
+function dogCard(d,mode){
+  const fit=100-d.fat;
+  const trend=d.value-d.lastValue;
+  const ped=d.sire?`<div class="ped">v. ${esc(d.sire)} a.d. ${esc(d.dam)}</div>`:"";
+  const sex=d.sex==="R"?"Rüde":"Hündin";
+  let foot="";
+  if(mode==="own"){
+    foot=`<div class="row"><span>Wert <b>${dm(d.value)}</b> ${trend?`<span class="${trend>0?"up":"dn"}">${trend>0?"▲":"▼"} ${dm(Math.abs(trend))}</span>`:""}</span></div>
+      <div class="row"><button class="btn sm" data-act="sell" data-id="${d.id}">Verkaufen (${dm(sellPrice(d))})</button><button class="btn sm" data-act="asellgo" data-id="${d.id}">Versteigern</button><button class="btn sm" data-act="rename" data-id="${d.id}">Umbenennen</button>${d.inj?`<button class="btn sm" data-act="vet" data-id="${d.id}">Tierklinik (${dm(d.inj*120)})</button>`:""}</div>`;
+  } else if(mode==="lot"){
+    foot=`<div class="row"><span>Gutachten Talent: <b>${grade(d.estPot??d.pot)}</b></span><span>Schätzwert ${dm(d.value)}</span></div>`;
+  } else if(mode==="market"){
+    foot=`<div class="row"><span>Gutachten Talent: <b>${grade(d.estPot)}</b></span></div>
+      <div class="row"><b style="margin-right:auto">${dm(d.price)}</b><button class="btn" data-act="buy" data-id="${d.id}" ${S.cash<d.price||S.dogs.length>=KENNEL_MAX?"disabled":""}>Kaufen</button></div>`;
+  }
+  return `<article class="card ${mode==="own"?"hl":""}">
+    <div class="nm"><span>${esc(d.name)}</span><span class="small muted">${d.age} J. · ${sex}</span></div>
+    <div class="small muted">${d.coatN}${mode==="own"?` · Talent ${grade(d.pot)}`:""}</div>${ped}
+    ${statRow("Tempo",d.spd,d.pot,mode==="own")}${statRow("Ausdauer",d.sta,d.pot,mode==="own")}${statRow("Antritt",d.stt,d.pot,mode==="own")}
+    ${statRow("Fitness",fit,0,false)}${statRow("Form",d.form,0,false)}
+    <div class="row small"><span>Bilanz ${d.wins} S · ${d.places} P · ${d.starts} Starts</span><span>Form ${formStr(d.hist)}</span></div>
+    ${d.earn?`<div class="small">Preisgeld gesamt ${dm(d.earn)}</div>`:""}
+    <div class="row">${statusTags(d)}</div>${foot}</article>`;
+}
+function vZwinger(){
+  const tot=S.dogs.reduce((a,d)=>a+d.value,0);
+  const body=S.dogs.length?`<p class="muted">${S.dogs.length} von ${KENNEL_MAX} Plätzen belegt, Gesamtwert ${dm(tot)}. Der graue Teil des Balkens zeigt, wie weit ein Hund sich noch entwickeln kann.</p><div class="grid">${S.dogs.map(d=>dogCard(d,"own")).join("")}</div>`
+    :`<div class="note">Dein Zwinger ist leer. Kauf auf dem <button class="btn sm" data-act="nav" data-v="markt">Markt</button> einen Hund oder wette auf fremde Rennen.</div>`;
+  const intro=(S.season===1&&S.week===1)?`<div class="note">Neu hier? In der <button class="btn sm" data-act="help">Hilfe</button> steht in zwei Minuten, wie alles funktioniert. Erster Schritt: Training planen, dann unter Rennen deine Hündin melden und wetten.</div>`:"";
+  return win(`${esc(S.kennel)}`,intro+`<div class="row"><button class="btn sm" data-act="kname">Zwinger umbenennen</button></div>`+body);
+}
+function vTraining(){
+  const rows=S.dogs.map(d=>{
+    if(d.age<2)return `<tr><td>${esc(d.name)}</td><td colspan="5" class="muted">Junghund, wächst von allein bis zur nächsten Saison</td></tr>`;
+    if(d.inj)return `<tr><td>${esc(d.name)}</td><td colspan="5" class="muted">verletzt, noch ${d.inj} Wochen</td></tr>`;
+    if(d.preg)return `<tr><td>${esc(d.name)}</td><td colspan="5" class="muted">trächtig, nur Ruhe</td></tr>`;
+    return `<tr><td>${esc(d.name)}<div class="small muted">Fitness ${Math.round(100-d.fat)}</div></td>${Object.keys(PROGS).map(k=>`<td><button class="btn sm" aria-pressed="${d.train===k}" data-act="train" data-id="${d.id}" data-p="${k}">${PROGS[k].n}</button></td>`).join("")}</tr>`;
+  }).join("");
+  const legend=Object.values(PROGS).map(p=>`<tr><td>${p.n}</td><td class="num">${dm(p.cost)}</td><td class="num">${p.fat>0?"+":""}${p.fat}</td><td>${Object.keys(p.g).map(k=>({spd:"Tempo",sta:"Ausdauer",stt:"Antritt"})[k]).join(", ")||"Erholung"}</td></tr>`).join("");
+  return win("Trainingsplan",`<p>Der Plan gilt für die laufende Woche und wird beim Wochenwechsel abgerechnet. Müde Hunde lernen weniger und verletzen sich leichter. Ein Rennen kostet zusätzlich Kraft.</p>
+    <div class="row"><span>Alle gesunden Hunde:</span>${Object.keys(PROGS).map(k=>`<button class="btn sm" data-act="allTrain" data-p="${k}">${PROGS[k].n}</button>`).join("")}</div>
+    <div class="tblwrap"><table><thead><tr><th>Hund</th><th colspan="5">Programm</th></tr></thead><tbody>${rows||`<tr><td class="muted">Keine Hunde im Zwinger.</td></tr>`}</tbody></table></div>
+    <h4>Programme</h4><div class="tblwrap"><table><thead><tr><th>Programm</th><th>Kosten</th><th>Müdigkeit</th><th>Verbessert</th></tr></thead><tbody>${legend}</tbody></table></div>
+    <p class="small muted">Mit ${STAFF.trainer.tiers[S.staff.trainer].n==="Keiner"?"einem Trainer":STAFF.trainer.tiers[S.staff.trainer].n} im Büro wird jedes Training wirksamer.</p>`);
+}
+function vMarkt(){
+  return win("Hundemarkt",`<p>Das Angebot wechselt jede Woche teilweise. Das Talent ist eine Schätzung des Gutachters und kann danebenliegen. Verkaufen kannst du im Zwinger, versteigern im Auktionshaus.</p>
+    <div class="grid">${S.market.map(d=>dogCard(d,"market")).join("")}</div>`);
+}
+function vZucht(){
+  const dams=S.dogs.filter(d=>d.sex==="H"&&d.age>=2&&d.age<=7&&!d.preg&&!d.inj);
+  const sires=S.dogs.filter(d=>d.sex==="R"&&d.age>=2);
+  const preg=S.dogs.filter(d=>d.preg);
+  const studs=S.studs.map(d=>`<article class="card"><div class="nm"><span>${esc(d.name)}</span><span class="small muted">${d.age} J. · Deckrüde</span></div>
+     ${statRow("Tempo",d.spd,0,false)}${statRow("Ausdauer",d.sta,0,false)}${statRow("Antritt",d.stt,0,false)}
+     <div class="row"><span>Talent <b>${grade(d.pot)}</b></span><span style="margin-left:auto">Decktaxe <b>${dm(d.fee)}</b></span></div></article>`).join("");
+  const form=dams.length?`<div class="row"><label for="dam">Hündin</label><select id="dam">${dams.map(d=>`<option value="${d.id}">${esc(d.name)} (Talent ${grade(d.pot)})</option>`).join("")}</select>
+    <label for="sire">Rüde</label><select id="sire">${sires.map(d=>`<option value="${d.id}">${esc(d.name)} (eigener, Talent ${grade(d.pot)})</option>`).join("")}${S.studs.map(d=>`<option value="s${d.id}">${esc(d.name)} (Deckrüde, ${dm(d.fee)})</option>`).join("")}</select>
+    <button class="btn def" data-act="breed">Decken lassen</button></div><p class="small muted">Zusätzlich 250 DM Tierarzt und Aufzucht. Der Wurf kommt nach 4 Wochen, 1 bis 3 Welpen. Die Welpen erben Talent und Stärken beider Eltern und dürfen ab 2 Jahren laufen.</p>`
+    :`<div class="note">Du brauchst eine gesunde Hündin zwischen 2 und 7 Jahren, die nicht trächtig ist.</div>`;
+  return win("Zucht",`${form}${preg.length?`<h4>Trächtig</h4><div class="log">${preg.map(d=>`<div>${esc(d.name)} von ${esc(d.pregBy.name)}: Wurf in ${d.preg} Woche${d.preg>1?"n":""}</div>`).join("")}</div>`:""}
+    <h4>Deckrüden dieser Saison</h4><div class="grid">${studs}</div>`);
+}
+function vRennen(){
+  const lg=S.raceTab;
+  const tabs=`<div class="tabs" role="group" aria-label="Liga wählen">${[1,2,3].map(l=>`<button data-act="rtab" data-l="${l}" aria-pressed="${l===lg}">${LIG[l].name}${l===S.league?" ★":""}</button>`).join("")}</div>`;
+  const cards=S.races.filter(r=>r.league===lg).map(raceCard).join("");
+  const myBets=S.bets.filter(b=>!b.done);
+  return win(`Renntag · Saison ${1985+S.season}, Woche ${S.week}`,`${tabs}
+    <p>Pro Woche laufen in jeder Liga zwei Rennen. Melden kannst du nur in deiner Liga (★), wetten kannst du überall. Platz bedeutet Rang 1 oder 2. Bei der Zweierwette tippst du die ersten zwei in richtiger Reihenfolge, bei der Dreierwette die ersten drei.</p>
+    ${myBets.length?`<div class="note"><b>Offene Wetten:</b> ${myBets.map(b=>`${BT[b.type]} ${esc(b.name)} ${dm(b.stake)} zu ${qf(b.odds)}`).join(" · ")}</div>`:""}
+    <div class="stack">${cards}</div>`);
+}
+function raceCard(race){
+  const L=LIG[race.league], P=participants(race);
+  const mine=race.league===S.league;
+  const hasBets=S.bets.some(b=>b.race===race.id);
+  let rows;
+  if(race.done){
+    rows=race.result.order.map((box,pl)=>`<tr class="${race.slots[box].kind==="P"&&race.entry?"me":""}"><td>${pl+1}.</td><td><span class="chip" style="${chipStyle(box)}">${box+1}</span></td><td>${esc(race.result.names[box])}</td><td>${esc(race.result.owners[box])}</td><td class="num">${race.result.fin[box].toFixed(2).replace(".",",")} s</td></tr>`).join("");
+    rows=`<thead><tr><th>Platz</th><th>Box</th><th>Hund</th><th>Stall</th><th>Zeit</th></tr></thead><tbody>${rows}</tbody>`;
+  } else {
+    rows=P.map((d,i)=>{
+      const me=race.slots[i].kind==="P"&&race.entry;
+      return `<tr class="${me?"me":""}"><td><span class="chip" style="${chipStyle(i)}">${i+1}</span></td><td>${esc(d.name)} <span class="small muted">${d.age} J.</span></td><td>${esc(ownerOf(race,i))}</td><td>${formStr(d.hist)}</td>
+        <td><button class="btn sm" data-act="bet" data-r="${race.id}" data-b="${i}" data-t="S" aria-label="Siegwette auf ${esc(d.name)}">S ${qf(race.odds[i].w)}</button></td>
+        <td><button class="btn sm" data-act="bet" data-r="${race.id}" data-b="${i}" data-t="P" aria-label="Platzwette auf ${esc(d.name)}">P ${qf(race.odds[i].p)}</button></td></tr>`}).join("");
+    rows=`<thead><tr><th>Box</th><th>Hund</th><th>Stall</th><th>Form</th><th>Sieg</th><th>Platz</th></tr></thead><tbody>${rows}</tbody>`;
+  }
+  let entry="";
+  if(mine&&!race.done){
+    if(race.entry){entry=`<div class="row">Gemeldet: <b>${esc(dogById(race.entry).name)}</b> <button class="btn sm" data-act="withdraw" data-r="${race.id}" ${hasBets?"disabled":""}>Abmelden</button></div>`}
+    else{
+      const ok=S.dogs.filter(d=>d.age>=2&&!d.inj&&!d.preg&&d.ran!==wk()&&!inRaceEntry(d.id)&&d.fat<=85);
+      entry=ok.length?`<div class="row"><label for="entry-${race.id}">Eigenen Hund melden:</label><select id="entry-${race.id}">${ok.map(d=>`<option value="${d.id}">${esc(d.name)} (Fitness ${Math.round(100-d.fat)})</option>`).join("")}</select><button class="btn" data-act="enter" data-r="${race.id}" ${hasBets?"disabled":""}>Melden (${dm(L.fee)})</button></div>`
+        :`<p class="small muted">Kein einsatzbereiter Hund für dieses Rennen.</p>`;
+    }
+  }
+  const betRow=race.done?"":`<div class="row"><label for="stake-${race.id}">Einsatz</label><input type="number" id="stake-${race.id}" min="10" step="10" value="50"> DM
+      ${S.bets.filter(b=>b.race===race.id).map(b=>`<span class="tag">${BT[b.type]} ${esc(b.name)} ${dm(b.stake)} <button class="btn sm" data-act="unbet" data-id="${b.id}" aria-label="Wette zurücknehmen">×</button></span>`).join(" ")}</div>
+      <div class="row small"><span>Reihenfolge:</span>${[1,2,3].map(k=>`<select id="ex${k}-${race.id}" data-ex="${race.id}" aria-label="${k}. Platz">${k===3?`<option value="">3.: keiner</option>`:""}${P.map((d,i)=>`<option value="${i}" ${i===k-1&&k<3?"selected":""}>${k}.: ${i+1} ${esc(d.name)}</option>`).join("")}</select>`).join("")}</div>
+      <div class="row small"><span id="exq-${race.id}">${exqText(race)}</span><button class="btn sm" data-act="combo" data-r="${race.id}" data-t="Z">Zweierwette</button><button class="btn sm" data-act="combo" data-r="${race.id}" data-t="D">Dreierwette</button></div>
+      <div class="row"><button class="btn def" data-act="run" data-r="${race.id}">Rennen ansehen</button><button class="btn" data-act="run" data-r="${race.id}" data-q="1">Nur Ergebnis</button></div>`;
+  const condTxt={gut:"Bahn gut",schwer:"Bahn schwer, Ausdauer zählt mehr",hart:"Bahn hart gefroren, schnell, Verletzungsgefahr"}[race.cond];
+  return `<section class="card"><div class="nm"><span>Rennen ${race.no}: ${esc(race.name)}</span>${race.done?'<span class="tag inv">gelaufen</span>':""}</div>
+    <div class="row small"><span class="tag">${race.dist} m</span><span class="tag">${race.weather}</span><span>${condTxt}</span><span>Preisgeld ${dm(L.purse)}${mine?` · Startgeld ${dm(L.fee)}`:""}</span></div>
+    <div class="tblwrap"><table>${rows}</table></div>${entry}${betRow}</section>`;
+}
+function exqText(race,a){
+  a=a||[0,1];
+  const z=comboOdds(race,a.slice(0,2));
+  return `Quote Zweier ${qf(z)}${a.length>2?` · Dreier ${qf(comboOdds(race,a))}`:" · Dreier: dritten Hund wählen"}`;
+}
+function vTabelle(){
+  const blocks=[1,2,3].map(lg=>{
+    const t=table(lg);
+    const rows=t.map((e,i)=>`<tr class="${e.me?"me":""} ${lg>1&&i<2?"zone-up":""} ${lg<3&&i>=t.length-2?"zone-dn":""}"><td>${i+1}.</td><td>${esc(e.name)}</td><td>${esc(e.owner)}</td><td class="num">${e.pts}</td></tr>`).join("");
+    return `<div class="card"><div class="nm"><span>${LIG[lg].name}${lg===S.league?" ★":""}</span><span class="small muted">Preisgeld pro Rennen ${dm(LIG[lg].purse)}</span></div>
+      <div class="tblwrap"><table><thead><tr><th>Pl.</th><th>Stall</th><th>Besitzer</th><th>Pkt</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }).join("");
+  const rv=S.rivals.filter(r=>r.league===S.league).map(r=>`<div class="card"><div class="nm"><span>${esc(r.name)}</span><span class="small muted">${esc(r.owner)}</span></div><p class="small">${esc(r.quote)}</p>
+    <div class="small">${r.dogs.map(d=>`${esc(d.name)} (${d.age} J., Form ${formStr(d.hist)})`).join("<br>")}</div></div>`).join("");
+  const hist=S.history.length?`<h4>Deine bisherigen Saisons</h4><div class="tblwrap"><table><thead><tr><th>Saison</th><th>Liga</th><th>Platz</th><th>Siege</th><th>Preisgeld</th><th>Wetten</th></tr></thead><tbody>${S.history.map(h=>`<tr><td>${1985+h.season}</td><td>${LIG[h.league].name}</td><td>${h.rank}.</td><td>${h.wins}</td><td class="num">${dm(h.prize)}</td><td class="num ${h.bets>=0?"up":"dn"}">${h.bets>=0?"+":""}${dm(h.bets)}</td></tr>`).join("")}</tbody></table></div>`:"";
+  return win("Ligatabellen",`<p>Punkte pro Rennen: 8, 5, 3, 2, 1, 0. Nach Woche ${WEEKS} steigen die besten zwei auf (grün) und die letzten zwei ab (rot). Gaststarter sammeln keine Punkte. Wer selten meldet, sammelt wenig.</p>
+    <div class="grid">${blocks}</div><h4>Rivalen in deiner Liga</h4><div class="grid">${rv}</div>${hist}`);
+}
+function vBuero(){
+  const staff=Object.keys(STAFF).map(k=>{
+    const s=STAFF[k], cur=S.staff[k];
+    return `<div class="card"><div class="nm"><span>${s.n}</span><span class="small muted">${cur?esc(S.staffNames[k][Math.min(cur-1,S.staffNames[k].length-1)]):"nicht besetzt"}</span></div><p class="small">${s.desc}</p>
+      <div class="row">${s.tiers.map((t,i)=>`<button class="btn sm" aria-pressed="${cur===i}" data-act="staff" data-k="${k}" data-t="${i}">${t.n}${t.w?` · ${dm(t.w)}/W.`:""}</button>`).join("")}</div></div>`}).join("");
+  let sp;
+  if(S.sponsor){const [a,b]=goalProg(S.sponsor.goal);const g=S.sponsor.goal;const pct=g.type==="rank"?(a<=b?100:Math.max(5,100-(a-b)*20)):Math.min(100,a/b*100);
+    sp=`<div class="card hl"><div class="nm"><span>${esc(S.sponsor.name)}</span><span class="tag ${goalMet(g)?"grn":""}">${goalMet(g)?"Ziel erreicht":"läuft"}</span></div>
+      <dl class="kv"><dt>Pro Woche</dt><dd>${dm(S.sponsor.weekly)}</dd><dt>Bonus am Saisonende</dt><dd>${dm(S.sponsor.bonus)}</dd></dl>
+      <div class="goal"><span>${goalText(g)}</span><span>${g.type==="rank"?`aktuell Platz ${a}`:`${a} / ${b}`}</span></div><div class="prog"><i style="width:${pct}%"></i></div></div>`}
+  else if(S.offers.length){sp=`<p>Wähle einen Sponsor für diese Saison. Er zahlt wöchentlich und gibt einen Bonus, wenn du sein Ziel erreichst.</p><div class="grid">${S.offers.map((o,i)=>`<div class="card"><div class="nm"><span>${esc(o.name)}</span></div>
+      <dl class="kv"><dt>Pro Woche</dt><dd>${dm(o.weekly)}</dd><dt>Bonus</dt><dd>${dm(o.bonus)}</dd></dl><p class="small">Ziel: ${goalText(o.goal)}</p><button class="btn" data-act="sponsor" data-i="${i}">Vertrag unterschreiben</button></div>`).join("")}</div>`}
+  else sp=`<p class="muted">Neue Angebote gibt es zur nächsten Saison.</p>`;
+  const lim=loanLimit();
+  const bank=`<dl class="kv"><dt>Kredit</dt><dd>${dm(S.debt)}</dd><dt>Kreditrahmen</dt><dd>${dm(lim)}</dd><dt>Zinsen</dt><dd>1,5 % pro Woche</dd></dl>
+    <div class="row">${[500,1000,2500].map(a=>`<button class="btn sm" data-act="loan" data-a="${a}" ${S.debt+a>lim?"disabled":""}>+${dm(a)}</button>`).join("")}${[500,1000,S.debt].filter((a,i,arr)=>a>0&&arr.indexOf(a)===i).map(a=>`<button class="btn sm" data-act="repay" data-a="${a}" ${S.cash<a||S.debt<=0?"disabled":""}>Tilgen ${dm(a)}</button>`).join("")}</div>`;
+  return win("Büro",`<h4>Personal</h4><div class="grid">${staff}</div><h4>Sponsor</h4>${sp}<h4>Bank</h4>${bank}
+    <h4>Spiel</h4><div class="row"><button class="btn sm" data-act="sound">Ton: ${S.sound?"an":"aus"}</button><button class="btn sm" data-act="newgame">Neues Spiel</button></div>`);
+}
+function vChronik(){return win("Chronik",`<div class="log">${S.log.map(l=>`<div><b>${l.t}</b>${esc(l.m)}</div>`).join("")}</div>`)}
+function vHilfe(){
+  return win("So spielst du Rennhund",`<p>Wir schreiben das Jahr 1986. Du führst einen Windhund-Zwinger und rechnest in D-Mark. Eine Saison hat ${WEEKS} Wochen. Jede Woche planst du das Training, meldest Hunde zu Rennen, wettest und beendest dann die Woche im Kassenfenster.</p>
+  <dl class="kv"><dt>Tempo</dt><dd style="text-align:left">Höchstgeschwindigkeit, das Wichtigste.</dd><dt>Ausdauer</dt><dd style="text-align:left">Hält das Tempo auf langen Strecken (640 und 710 m) und auf schwerer Bahn.</dd><dt>Antritt</dt><dd style="text-align:left">Wie schnell der Hund aus der Box kommt.</dd><dt>Fitness</dt><dd style="text-align:left">Sinkt durch Rennen und Training, steigt durch Ruhe.</dd><dt>Form</dt><dd style="text-align:left">Tagesform, steigt nach guten Ergebnissen.</dd><dt>Talent</dt><dd style="text-align:left">Wie weit ein Hund sich verbessern kann (A bis E).</dd></dl>
+  <p>Jeder Hund läuft höchstens ein Rennen pro Woche. Für Plätze 1 bis 5 gibt es Preisgeld, und deine Punkte zählen für die Ligatabelle. Die besten zwei steigen auf, mit höherem Preisgeld und stärkeren Gegnern.</p>
+  <p>Wetten kannst du auf jedes Rennen jeder Liga, auch ohne eigenen Hund: Sieg, Platz (Rang 1 oder 2), Zweierwette und Dreierwette. Die Quoten setzt der Buchmacher. Er schätzt gut, aber nicht perfekt. Die Formzeile zeigt die letzten Platzierungen.</p>
+  <p>Im Auktionshaus kommen jede Woche drei Hunde unter den Hammer. Du bietest live gegen die Rivalen. Dort kannst du auch eigene Hunde einliefern, mit oder ohne Mindestpreis. Oft bringt das mehr als der Händler, aber nicht immer.</p>
+  <p>Im Büro stellst du Personal ein, unterschreibst einen Sponsorvertrag und nimmst Kredit auf. In der Zucht kreuzt du eine Hündin mit einem Rüden. Hunde altern jede Saison, ab 6 Jahren lassen sie nach, mit 9 gehen sie in Rente. Dein Spielstand wird in diesem Browser gespeichert.</p>
+  <div class="row"><button class="btn def" data-act="nav" data-v="zwinger">Los geht’s</button></div>`);
+}
+function side(){
+  const upkeep=S.dogs.length*40, wages=Object.keys(S.staff).reduce((a,k)=>a+STAFF[k].tiers[S.staff[k]].w,0);
+  const tc=S.dogs.reduce((a,d)=>a+(d.age>=2&&!d.inj?PROGS[d.preg?"ruhe":d.train].cost:0),0);
+  const open=S.races.filter(r=>!r.done).length;
+  const myRank=table(S.league).findIndex(t=>t.me)+1;
+  const sp=S.sponsor?`<dt>Sponsor</dt><dd>+${dm(S.sponsor.weekly)}</dd>`:"";
+  const myRaces=S.races.filter(r=>r.league===S.league);
+  const entries=myRaces.map(r=>`<div class="small">Rennen ${r.no}: ${r.entry?esc(dogById(r.entry).name):"<span class='muted'>kein Hund gemeldet</span>"}${r.done?" ✓":""}</div>`).join("");
+  return win("Kasse",`<div class="cash ${S.cash<0?"neg":""}">${dm(S.cash)}</div>
+    <dl class="kv"><dt>Saison</dt><dd>${1985+S.season}, Woche ${S.week}/${WEEKS}</dd><dt>Liga</dt><dd>${LIG[S.league].name}, Platz ${myRank}</dd><dt>Punkte</dt><dd>${S.pts}</dd>
+    <dt>Hunde</dt><dd>${S.dogs.length}/${KENNEL_MAX}</dd>${S.debt?`<dt>Kredit</dt><dd class="dn">${dm(S.debt)}</dd>`:""}
+    <dt>Kosten Woche</dt><dd>−${dm(upkeep+wages+tc)}</dd>${sp}</dl>
+    <h4>Deine Liga diese Woche</h4>${entries}
+    <button class="btn def" data-act="endweek" ${S.over?"disabled":""}>Woche beenden ▸</button>
+    <p class="small muted">${open?`${open} von ${S.races.length} Rennen noch offen. Sie laufen beim Wochenwechsel automatisch.`:"Alle Rennen dieser Woche sind gelaufen."}</p>`);
+}
+function render(){
+  $("menubar").innerHTML=`<span class="logo" aria-hidden="true"><svg width="22" height="14" viewBox="0 0 22 14" shape-rendering="crispEdges"><path fill="#000" d="M0 5h2v1H0zM2 6h9v3H2zM9 5h3v5H9zM12 3h2v3h-2zM13 2h4v2h-4zM17 3h2v1h-2zM13 1h1v1h-1zM3 9h1v2H3zM2 11h1v2H2zM10 10h1v2h-1zM11 12h1v1h-1z"/></svg>Rennhund</span>`+
+    VIEWS.map(([k,n])=>`<button data-act="nav" data-v="${k}" aria-current="${S.view===k}">${n}</button>`).join("");
+  const v={zwinger:vZwinger,training:vTraining,markt:vMarkt,zucht:vZucht,auktion:vAuktion,rennen:vRennen,tabelle:vTabelle,buero:vBuero,chronik:vChronik,hilfe:vHilfe}[S.view]||vZwinger;
+  $("main").innerHTML=v();
+  $("side").innerHTML=side()+(S.sponsor||S.offers.length?win("Sponsor",S.sponsor?(()=>{const [a,b]=goalProg(S.sponsor.goal);return `<p class="small">${esc(S.sponsor.name)}: ${goalText(S.sponsor.goal)}</p><p class="small">Stand: ${S.sponsor.goal.type==="rank"?`Platz ${a}`:`${a} / ${b}`}</p>`})():`<p class="small">${S.offers.length} Angebote warten im <button class="btn sm" data-act="nav" data-v="buero">Büro</button>.</p>`):"");
+}
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]"); if(!b||b.disabled)return;
+  const f=ACT[b.dataset.act]; if(f){e.preventDefault();f(b.dataset,b)}
+});
+document.addEventListener("change",e=>{
+  const id=e.target.dataset&&e.target.dataset.ex; if(!id)return;
+  const race=S.races.find(r=>r.id===id); if(!race)return;
+  const a=[1,2,3].map(k=>$(`ex${k}-${id}`).value).filter(v=>v!=="").map(Number);
+  const q=$("exq-"+id); if(q)q.textContent=exqText(race,a);
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("modal").innerHTML&&!S.over&&!(modalState&&modalState.lock)){closeModal();render()}});
+
+function start(data){
+  S=(data&&data.S&&data.S.v===2)?data.S:load();
+  if(!S){newGame()}
+  if(!S.lots)refreshLots();
+  render();
+}
+try{window.claude?.hot?.snapshot?.(()=>({S}))}catch(e){}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+window.__bf={get S(){return S},ACT,endWeek,runSim};
+</script>
+
+</body></html>
