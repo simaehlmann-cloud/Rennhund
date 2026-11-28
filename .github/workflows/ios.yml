@@ -61,6 +61,10 @@ jobs:
           echo "Version:          $(grep -m1 -o 'MARKETING_VERSION = [^;]*;' "$PBX")"
           [ "$(holen ITSAppUsesNonExemptEncryption)" = "false" ] \
             || { echo "::error::ITSAppUsesNonExemptEncryption fehlt – jeder Upload fragt sonst nach."; FEHLER=1; }
+          for K in NSCameraUsageDescription NSPhotoLibraryUsageDescription; do
+            W=$(holen $K)
+            if [ "$W" = "FEHLT" ] || [ "${#W}" -lt 20 ]; then echo "::error::$K fehlt oder ist leer."; FEHLER=1; else echo "$K: gesetzt"; fi
+          done
           grep -q 'TARGETED_DEVICE_FAMILY = "1,2"' "$PBX" && echo "Gerätefamilie:    iPhone und iPad" \
             || { echo "::error::Projekt zielt nicht auf iPhone und iPad."; FEHLER=1; }
           ORI_PAD=$(/usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations~ipad" "$PLIST" 2>/dev/null | grep -c UIInterfaceOrientation || true)

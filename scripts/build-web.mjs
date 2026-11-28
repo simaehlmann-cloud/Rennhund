@@ -31,7 +31,7 @@ html = html.replace("</body></html>", `<script>if("serviceWorker" in navigator &
 (function(){var A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;if(!A)return;
 A.addListener("backButton",function(){var m=document.getElementById("modal");
 if(m&&m.innerHTML){document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))}else{A.minimizeApp()}});})();</script>\n</body></html>`);
-if (/fonts\.googleapis/.test(html)) throw new Error("Google-Fonts-Verweis nicht ersetzt");
+if (/fonts\.googleapis|fonts\.gstatic/.test(html)) throw new Error("Spiel lädt noch Schriften von Google");
 writeFileSync(join(www, "index.html"), html);
 
 // Rechtstexte (Datenschutz, Impressum, Lizenzen) im Stil des Spiels
@@ -42,7 +42,8 @@ for (const [file, title] of [["datenschutz", "Datenschutzerklärung"], ["impress
   const body = readFileSync(join(root, "web", file + ".body.html"), "utf8")
     .replace("{{LICENSE_CAPACITOR}}", () => lic("@capacitor/core"))
     .replace("{{LICENSE_VT323}}", () => lic("@fontsource/vt323"))
-    .replace("{{LICENSE_SILKSCREEN}}", () => lic("@fontsource/silkscreen"));
+    .replace("{{LICENSE_SILKSCREEN}}", () => lic("@fontsource/silkscreen"))
+    .replace("{{LICENSE_JSQR}}", () => escHtml(readFileSync(join(root, "web/jsqr-LICENSE.txt"), "utf8").trim()));
   writeFileSync(join(www, file + ".html"), head.replaceAll("{{TITLE}}", title) + body + foot);
 }
 

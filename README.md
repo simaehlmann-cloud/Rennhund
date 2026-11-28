@@ -82,4 +82,4 @@ npm run icons
 - Capacitor 8, Android minSdk 24 (Android 7) / targetSdk 36, iOS 15+
 - App-ID: `de.rennhund.app` (vor dem ersten Store-Upload noch änderbar, danach nicht mehr)
 - Spielstand: `localStorage` im WebView (Schlüssel `bahnfieber-v2`), bleibt bei App-Updates erhalten
-- Keine Netzwerkzugriffe, keine Tracker, keine Werbung. Einzige Android-Berechtigung ist die Standard-Internetberechtigung von Capacitor (wird vom Spiel nicht genutzt)
+- Keine Netzwerkzugriffe, keine Tracker, keine Werbung. Android-Berechtigungen: Internet (Capacitor-Standard, vom Spiel ungenutzt) und Kamera (nur für den QR-Austausch, optional)

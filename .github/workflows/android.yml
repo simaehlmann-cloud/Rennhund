@@ -74,7 +74,11 @@ jobs:
           echo "Kennung: $KENNUNG"
           [ "$KENNUNG" = "$APP_ID" ] || { echo "::error::Kennung ist $KENNUNG, erwartet $APP_ID."; exit 1; }
           "$AAPT2" dump permissions "$APK"
-          for VERBOTEN in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CONTACTS RECORD_AUDIO CAMERA; do
+          "$AAPT2" dump permissions "$APK" | grep -q 'android.permission.CAMERA' \
+            || { echo "::error::CAMERA fehlt – der QR-Scanner bekäme keine Erlaubnis."; exit 1; }
+          "$AAPT2" dump badging "$APK" | grep -q "uses-feature-not-required: name='android.hardware.camera'" \
+            || { echo "::error::Kamera nicht als optional markiert – Geräte ohne Kamera könnten die App nicht installieren."; exit 1; }
+          for VERBOTEN in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CONTACTS RECORD_AUDIO; do
             if "$AAPT2" dump permissions "$APK" | grep -q "android.permission.$VERBOTEN"; then
               echo "::error::Unerwartete Berechtigung $VERBOTEN."; exit 1
             fi

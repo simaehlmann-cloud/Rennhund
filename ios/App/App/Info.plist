@@ -22,6 +22,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Rennhund nutzt die Kamera nur, wenn du einen QR-Code mit einem Spielstand einscannst. Das Bild bleibt auf dem Gerät.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Rennhund liest ein Foto nur, wenn du ein Bild mit einem QR-Code auswählst. Das Bild bleibt auf dem Gerät.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

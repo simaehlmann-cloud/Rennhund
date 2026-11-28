@@ -24,6 +24,7 @@ Rennhund ist ein Manager-Spiel im Stil der 16-Bit-Heimcomputer: grauer Desktop, 
 • PERSONAL UND SPONSOREN: Trainer, Pfleger und Tierarzt einstellen, Sponsorverträge mit Saisonzielen abschließen.
 • DREI LIGEN: 17 Rivalenställe mit eigenen Köpfen. Auf- und Abstieg am Saisonende.
 • MEHRSPIELER: Bis zu vier Spieler teilen sich ein Gerät und ziehen nacheinander, jeder mit eigenem Zwinger.
+• SPIELSTAND MITNEHMEN: per QR-Code von Gerät zu Gerät, ganz ohne Konto und ohne Server.
 
 Kein Internet nötig, keine Werbung, keine In-App-Käufe. Wetten im Spiel sind rein fiktiv und mit Spielgeld.
 
