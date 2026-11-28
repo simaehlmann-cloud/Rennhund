@@ -166,6 +166,14 @@ const WEATHER=[["Sonne","gut"],["Bewölkt","gut"],["Bewölkt","gut"],["Regen","s
 /* ============ Zustand ============ */
 let S=null;
 const KEY="bahnfieber-v2";
+const PKEYS=["cash","debt","league","kennel","dogs","staff","staffNames","sponsor","offers","pts","seasonStats","history","bets","sellSel","over"];
+function bind(){for(const k of PKEYS)Object.defineProperty(S,k,{get(){return S.players[S.cur][k]},set(v){S.players[S.cur][k]=v},configurable:true,enumerable:false})}
+const isMulti=()=>S.players.length>1;
+const allOver=()=>S.players.every(p=>p.over);
+const pfx=pid=>isMulti()?S.players[pid].kennel+": ":"";
+const canPlan=()=>!isMulti()||S.phase==="plan";
+const canRun=()=>!isMulti()||S.phase==="race";
+const STARTERS=["Kleine Lunte","Graue Feder","Wilde Hummel","Rote Böe"];
 function nid(){return ++S.nextId}
 function dogName(){return pick(ADJ)+" "+pick(NOUN)}
 function rating(d){return d.spd*.5+d.sta*.3+d.stt*.2}
@@ -197,39 +205,52 @@ function value(d){
 }
 function rivalById(id){return S.rivals.find(r=>r.id===id)}
 function dogById(id){
-  let d=S.dogs.find(x=>x.id===id); if(d)return d;
+  let d=null; for(const p of S.players){d=p.dogs.find(x=>x.id===id);if(d)return d}
   for(const r of S.rivals){d=r.dogs.find(x=>x.id===id);if(d)return d}
   return null;
 }
 
-function newGame(){
-  S={v:2,nextId:0,season:1,week:1,cash:4000,debt:0,league:3,kennel:"Dein Zwinger",
-     dogs:[],rivals:[],market:[],studs:[],races:[],log:[],bets:[],
-     staff:{trainer:0,pfleger:0,vet:0},staffNames:{},sponsor:null,offers:[],
-     pts:0,seasonStats:null,history:[],view:"zwinger",raceTab:3,sound:true,over:false,seenHelp:false};
-  for(const k in STAFFNAMES)S.staffNames[k]=STAFFNAMES[k].map(n=>n);
-  // Rivalen: 5 in Liga 3, 6 in Liga 2, 6 in Liga 1
-  const order=shuffle(STABLES.map((s,i)=>i));
+function newPlayer(name,i){
+  const starter=genDog(37,40,"ausgewogen"); starter.age=3; starter.pot=67; starter.name=STARTERS[i%4]; starter.sex="H"; starter.form=55;
+  starter.value=starter.lastValue=value(starter);
+  const sn={}; for(const k in STAFFNAMES)sn[k]=STAFFNAMES[k].map(n=>n);
+  return {name,kennel:name,cash:4000,debt:0,league:3,dogs:[starter],staff:{trainer:0,pfleger:0,vet:0},staffNames:sn,sponsor:null,offers:[],
+    pts:0,seasonStats:freshStats(),history:[],bets:[],sellSel:null,over:false};
+}
+function newGame(names){
+  names=(names&&names.length?names:["Dein Zwinger"]).slice(0,4);
+  S={v:3,nextId:0,season:1,week:1,rivals:[],market:[],studs:[],races:[],log:[],lots:[],players:[],cur:0,phase:"plan",
+     view:"zwinger",raceTab:3,sound:true};
+  bind();
+  names.forEach((n,i)=>S.players.push(newPlayer(n,i)));
+  const n=names.length;
+  // Rivalen: Liga 3 hat 6 Ställe inklusive aller Spieler, Liga 2 und 1 je 6
+  const order=shuffle(STABLES.map((s,i)=>i)).slice(0,18-n);
   order.forEach((si,i)=>{
-    const lg=i<5?3:i<11?2:1, st=STABLES[si];
+    const lg=i<6-n?3:i<12-n?2:1, st=STABLES[si];
     const r={id:"r"+si,name:st[0],owner:st[1],style:st[2],quote:st[3],league:lg,pts:0,dogs:[]};
     for(let k=0;k<3;k++){const d=genDog(LIG[lg].lo,LIG[lg].hi,r.style);d.hist=fakeHist(d,lg);r.dogs.push(d)}
     S.rivals.push(r);
   });
-  const starter=genDog(37,40,"ausgewogen"); starter.age=3; starter.pot=67; starter.name="Kleine Lunte"; starter.sex="H"; starter.form=55;
-  starter.value=starter.lastValue=value(starter);
-  S.dogs.push(starter);
-  S.seasonStats=freshStats();
-  refreshMarket(true); refreshLots(); refreshStuds(); makeOffers();
+  refreshMarket(true); refreshLots(); refreshStuds();
+  S.players.forEach((p,i)=>{S.cur=i;makeOffers()}); S.cur=0;
   genWeek();
-  log("Willkommen im Jahr 1986! Dein Zwinger startet in der 3. Liga mit einer Hündin und 4.000 DM.");
+  log(n>1?`Willkommen im Jahr 1986! ${n} Zwinger starten in der 3. Liga, jeder mit einer Hündin und 4.000 DM.`:"Willkommen im Jahr 1986! Dein Zwinger startet in der 3. Liga mit einer Hündin und 4.000 DM.");
   save();
+}
+function migrate(o){
+  if(o.v===3)return o;
+  const pp={}; for(const k of PKEYS){pp[k]=o[k];delete o[k]}
+  pp.name=pp.kennel; pp.bets=pp.bets||[]; pp.over=!!pp.over;
+  o.players=[pp]; o.cur=0; o.phase="plan"; o.v=3;
+  for(const r of o.races||[]){for(const sl of r.slots)if(sl.kind==="P"){sl.pid=0;sl.entry=r.entry||null;sl.guest=r.guest}delete r.entry;delete r.guest}
+  return o;
 }
 function freshStats(){return {prize:0,betIn:0,betOut:0,wins:0,top3:0,starts:0,costs:0,sponsor:0}}
 function fakeHist(d,lg){const L=LIG[lg],rel=(rating(d)-L.lo)/(L.hi-L.lo);const h=[];for(let i=0;i<5;i++)h.push(clamp(Math.round(6-rel*5+gauss()*1.4),1,6));return h}
 function log(m){S.log.unshift({t:`${1985+S.season} W${S.week}`,m});if(S.log.length>250)S.log.length=250}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function load(){try{const t=localStorage.getItem(KEY);if(t){const o=JSON.parse(t);if(o&&o.v===2)return o}}catch(e){}return null}
+function load(){try{const t=localStorage.getItem(KEY);if(t){const o=JSON.parse(t);if(o&&(o.v===2||o.v===3))return migrate(o)}}catch(e){}return null}
 
 /* ============ Markt, Deckrüden, Sponsoren ============ */
 function refreshMarket(all){
@@ -275,11 +296,12 @@ function goalMet(g){const [a,b]=goalProg(g);return g.type==="rank"?a<=b:a>=b}
 /* ============ Rennwoche ============ */
 function stablesOf(lg){
   const arr=S.rivals.filter(r=>r.league===lg).map(r=>({kind:"R",rid:r.id}));
-  if(lg===S.league)arr.push({kind:"P"});
+  S.players.forEach((p,i)=>{if(p.league===lg&&!p.over)arr.push({kind:"P",pid:i,entry:null})});
+  while(arr.length<6)arr.push({kind:"G"});
   return arr;
 }
 function genWeek(){
-  S.races=[]; S.bets=[];
+  S.races=[]; S.players.forEach(p=>p.bets=[]);
   const day=pick(WEATHER);
   for(const lg of [3,2,1]){
     const used={};
@@ -295,9 +317,9 @@ function genWeek(){
         }
       }
       const L=LIG[lg];
-      const guest=genDog(L.lo,L.hi-4,"ausgewogen"); guest.hist=fakeHist(guest,lg); guest.name=guest.name; guest.guest=true;
+      for(const s of slots)if(s.kind!=="R"){const g=genDog(L.lo,L.hi-4,"ausgewogen");g.hist=fakeHist(g,lg);g.guest=true;s.guest=g}
       const race={id:"w"+wk()+"-"+lg+"-"+k,league:lg,no:k+1,name:`${pick(RACEN[lg])} ${pick(TOWNS)}`,dist:pick([380,480,480,640,710]),
-        weather:w[0],cond:w[1],slots,guest,entry:null,done:false,result:null,odds:null,bias:{}};
+        weather:w[0],cond:w[1],slots,done:false,result:null,odds:null,bias:{}};
       computeOdds(race);
       S.races.push(race);
     }
@@ -306,13 +328,13 @@ function genWeek(){
 function participants(race){
   return race.slots.map(s=>{
     if(s.kind==="R")return dogById(s.dogId);
-    return race.entry?dogById(race.entry):race.guest;
+    return s.entry?dogById(s.entry):s.guest;
   });
 }
 function ownerOf(race,i){
   const s=race.slots[i];
   if(s.kind==="R")return rivalById(s.rid).name;
-  return race.entry?S.kennel:"Gaststarter";
+  return s.kind==="P"&&s.entry?S.players[s.pid].kennel:"Gaststarter";
 }
 
 /* ============ Rennsimulation ============ */
@@ -392,15 +414,16 @@ function applyRace(race,sim){
     d.ran=wk();
     const prize=Math.round(L.purse*SPLIT[pl]); d.earn+=prize;
     if(sim.inj[box]){
-      const vm=s.kind==="P"?STAFF.vet.tiers[S.staff.vet].v:1;
+      const vm=s.kind==="P"?STAFF.vet.tiers[S.players[s.pid].staff.vet].v:1;
       d.inj=Math.max(1,Math.round(ri(2,5)*vm));
-      if(s.kind==="P")msgs.push(`${d.name} hat sich im Rennen verletzt (${d.inj} Wochen Pause).`);
+      if(s.kind==="P")msgs.push(`${pfx(s.pid)}${d.name} hat sich im Rennen verletzt (${d.inj} Wochen Pause).`);
     }
     if(s.kind==="R"){rivalById(s.rid).pts+=PTS[pl]}
-    else if(race.entry){
-      S.pts+=PTS[pl]; S.cash+=prize; S.seasonStats.prize+=prize; S.seasonStats.starts++;
-      if(pl===0)S.seasonStats.wins++; if(pl<3)S.seasonStats.top3++;
-      msgs.push(`${d.name} wird ${pl+1}. im ${race.name}${prize?` und gewinnt ${dm(prize)}`:""}.`);
+    else if(s.kind==="P"&&s.entry){
+      const pp=S.players[s.pid];
+      pp.pts+=PTS[pl]; pp.cash+=prize; pp.seasonStats.prize+=prize; pp.seasonStats.starts++;
+      if(pl===0)pp.seasonStats.wins++; if(pl<3)pp.seasonStats.top3++;
+      msgs.push(`${pfx(s.pid)}${d.name} wird ${pl+1}. im ${race.name}${prize?` und gewinnt ${dm(prize)}`:""}.`);
       if(pl===0){
         const beaten=race.slots.filter(x=>x.kind==="R").map(x=>rivalById(x.rid));
         if(beaten.length&&Math.random()<.5){const rv=pick(beaten);msgs.push(`${rv.owner} (${rv.name}): ${rv.quote}`)}
@@ -408,14 +431,16 @@ function applyRace(race,sim){
     }
   });
   // Wetten
+  S.players.forEach((pp,pid)=>{
   let payout=0;
-  for(const b of S.bets.filter(b=>b.race===race.id)){
+  for(const b of pp.bets.filter(b=>b.race===race.id)){
     const o=sim.order;
     const hit=b.type==="S"?o[0]===b.box:b.type==="P"?(o[0]===b.box||o[1]===b.box):b.type==="Z"?(o[0]===b.combo[0]&&o[1]===b.combo[1]):(o[0]===b.combo[0]&&o[1]===b.combo[1]&&o[2]===b.combo[2]);
     b.done=true; b.won=hit?Math.round(b.stake*b.odds):0;
     if(hit){payout+=b.won}
   }
-  if(payout){S.cash+=payout;S.seasonStats.betOut+=payout;msgs.push(`Wettgewinn im ${race.name}: ${dm(payout)}.`)}
+  if(payout){pp.cash+=payout;pp.seasonStats.betOut+=payout;msgs.push(`${pfx(pid)}Wettgewinn im ${race.name}: ${dm(payout)}.`)}
+  });
   msgs.forEach(log);
   return msgs;
 }
@@ -424,6 +449,7 @@ function applyRace(race,sim){
 function endWeek(){
   const rep=[];
   for(const race of S.races)if(!race.done){const sim=runSim(participants(race),race.dist,race.cond,{vetMul:vetMulFor(race)});applyRace(race,sim)}
+  for(let pid=0;pid<S.players.length;pid++){ if(S.players[pid].over)continue; S.cur=pid; const rep0=[]; (function(rep){
   const lost=S.bets.filter(b=>b.done&&!b.won).length;
   // eigene Hunde
   const tr=STAFF.trainer.tiers[S.staff.trainer].v, pf=STAFF.pfleger.tiers[S.staff.pfleger].v, vt=STAFF.vet.tiers[S.staff.vet].v;
@@ -462,14 +488,14 @@ function endWeek(){
   S.seasonStats.costs+=upkeep+wages+trainCost+interest; S.seasonStats.sponsor+=spons;
   rep.unshift(`Kosten: Futter ${dm(upkeep)}, Training ${dm(trainCost)}, Personal ${dm(wages)}${interest?`, Zinsen ${dm(interest)}`:""}${spons?`. Sponsor zahlt ${dm(spons)}.`:"."}`);
   if(lost)rep.push(`${lost} Wettschein${lost>1?"e":""} verloren.`);
+  for(const d of S.dogs){d.lastValue=d.value;d.value=value(d)}
+  })(rep0); rep.push(...rep0.map(x=>pfx(pid)+x)); }
   // Rivalen
   for(const r of S.rivals)for(const d of r.dogs){
     if(d.inj>0){d.inj--;d.fat=Math.max(0,d.fat-30);continue}
     for(const k of ["spd","sta","stt"])d[k]+=Math.max(0,(d.pot-d[k])*.025);
     d.fat=Math.max(0,d.fat-26); d.form=clamp(d.form+gauss()*5+(50-d.form)*.1,5,95);
   }
-  // Werte
-  for(const d of S.dogs){d.lastValue=d.value;d.value=value(d)}
   rep.forEach(log);
   // Woche weiter
   let seasonRep=null;
@@ -477,15 +503,19 @@ function endWeek(){
   refreshMarket(false); refreshLots();
   genWeek();
   // Pleite?
-  if(S.cash<0){
-    const room=loanLimit()-S.debt;
-    if(room>0){const take=Math.min(room,Math.ceil(-S.cash/100)*100);S.debt+=take;S.cash+=take;rep.push(`Die Bank hat dein Konto automatisch mit ${dm(take)} Kredit ausgeglichen.`);log(`Automatischer Kredit: ${dm(take)}.`)}
-    if(S.cash<0)S.over=true;
-  }
+  S.players.forEach((pp,pid)=>{
+    if(pp.over)return; S.cur=pid;
+    if(S.cash<0){
+      const room=loanLimit()-S.debt;
+      if(room>0){const take=Math.min(room,Math.ceil(-S.cash/100)*100);S.debt+=take;S.cash+=take;rep.push(`${pfx(pid)}Die Bank hat das Konto automatisch mit ${dm(take)} Kredit ausgeglichen.`);log(`${pfx(pid)}Automatischer Kredit: ${dm(take)}.`)}
+      if(S.cash<0){S.over=true;rep.push(`${pfx(pid)}Konkurs! Die Bank gibt keinen Kredit mehr.`);log(`${pfx(pid)}Konkurs.`)}
+    }
+  });
+  S.cur=Math.max(0,S.players.findIndex(p=>!p.over)); S.phase="plan";
   save();
   return {rep,seasonRep};
 }
-function vetMulFor(race){return race.slots.map(s=>s.kind==="P"?STAFF.vet.tiers[S.staff.vet].v:1)}
+function vetMulFor(race){return race.slots.map(s=>s.kind==="P"?STAFF.vet.tiers[S.players[s.pid].staff.vet].v:1)}
 function loanLimit(){return {3:5000,2:12000,1:30000}[S.league]}
 function birth(m,rep){
   const f=m.pregBy; const n=ri(1,3); const names=[];
@@ -505,21 +535,25 @@ function birth(m,rep){
 }
 function table(lg){
   const t=S.rivals.filter(r=>r.league===lg).map(r=>({id:r.id,name:r.name,owner:r.owner,pts:r.pts}));
-  if(lg===S.league)t.push({id:"P",name:S.kennel,owner:"Du",pts:S.pts,me:true});
-  return t.sort((a,b)=>b.pts-a.pts||(a.me?-1:b.me?1:0));
+  S.players.forEach((p,i)=>{if(p.league===lg&&!p.over)t.push({id:"P"+i,pid:i,name:p.kennel,owner:isMulti()?`Spieler ${i+1}`:"Du",pts:p.pts,me:i===S.cur,human:true})});
+  return t.sort((a,b)=>b.pts-a.pts||(a.human?-1:b.human?1:0));
 }
 function endSeason(){
-  const rep=[]; const ss=S.seasonStats;
+  const rep=[];
   const tabs={1:table(1),2:table(2),3:table(3)};
-  const myRank=tabs[S.league].findIndex(t=>t.me)+1;
-  const bonus=LIG[S.league].bonus[myRank-1]||0;
-  rep.push(`Du beendest die Saison ${1985+S.season} auf Platz ${myRank} der ${LIG[S.league].name}.`);
-  if(bonus){S.cash+=bonus;rep.push(`Saisonprämie: ${dm(bonus)}.`)}
-  if(S.sponsor){
-    if(goalMet(S.sponsor.goal)){S.cash+=S.sponsor.bonus;rep.push(`${S.sponsor.name}: Ziel erreicht! Bonus ${dm(S.sponsor.bonus)}.`)}
-    else rep.push(`${S.sponsor.name}: Ziel verfehlt, kein Bonus. Der Vertrag endet.`);
-    S.sponsor=null;
-  }
+  const ranks={};
+  S.players.forEach((pp,pid)=>{
+    if(pp.over)return; S.cur=pid;
+    const myRank=tabs[S.league].findIndex(t=>t.pid===pid)+1; ranks[pid]=myRank;
+    const bonus=LIG[S.league].bonus[myRank-1]||0;
+    rep.push(`${pfx(pid)}Saison ${1985+S.season} auf Platz ${myRank} der ${LIG[S.league].name} beendet.`);
+    if(bonus){S.cash+=bonus;rep.push(`${pfx(pid)}Saisonprämie: ${dm(bonus)}.`)}
+    if(S.sponsor){
+      if(goalMet(S.sponsor.goal)){S.cash+=S.sponsor.bonus;rep.push(`${pfx(pid)}${S.sponsor.name}: Ziel erreicht! Bonus ${dm(S.sponsor.bonus)}.`)}
+      else rep.push(`${pfx(pid)}${S.sponsor.name}: Ziel verfehlt, kein Bonus. Der Vertrag endet.`);
+      S.sponsor=null;
+    }
+  });
   // Auf- und Abstieg
   const moves=[];
   for(const lg of [1,2,3]){
@@ -527,37 +561,41 @@ function endSeason(){
     if(lg>1)t.slice(0,2).forEach(e=>moves.push([e,lg-1]));
     if(lg<3)t.slice(-2).forEach(e=>moves.push([e,lg+1]));
   }
-  let myMove=0;
+  const oldLg={}; S.players.forEach((p,i)=>oldLg[i]=p.league);
   for(const [e,to] of moves){
-    if(e.me){myMove=to<S.league?1:-1;S.league=to}
+    if(e.human)S.players[e.pid].league=to;
     else rivalById(e.id).league=to;
   }
-  if(myMove>0)rep.push(`Aufstieg! Nächste Saison läufst du in der ${LIG[S.league].name}.`);
-  if(myMove<0)rep.push(`Abstieg. Nächste Saison läufst du in der ${LIG[S.league].name}.`);
-  S.history.push({season:S.season,league:S.league+(myMove>0?1:myMove<0?-1:0),rank:myRank,prize:ss.prize,wins:ss.wins,bets:ss.betOut-ss.betIn});
-  // Alter
-  for(const d of S.dogs.slice()){
-    d.age++;
-    if(d.age>=6)for(const k of ["spd","sta","stt"])d[k]=Math.max(5,d[k]-rnd(1.5,4.5));
-    if(d.age>=6)d.pot=Math.max(20,d.pot-3);
-    if(d.age>=9){S.dogs=S.dogs.filter(x=>x!==d);rep.push(`${d.name} geht mit ${d.age} Jahren in den Ruhestand (${d.wins} Siege).`)}
-    if(d.age===2)rep.push(`${d.name} ist jetzt alt genug für Rennen.`);
-    d.lastValue=d.value; d.value=value(d);
-  }
+  S.players.forEach((pp,pid)=>{
+    if(pp.over)return; S.cur=pid;
+    if(S.league<oldLg[pid])rep.push(`${pfx(pid)}Aufstieg! Nächste Saison in der ${LIG[S.league].name}.`);
+    if(S.league>oldLg[pid])rep.push(`${pfx(pid)}Abstieg. Nächste Saison in der ${LIG[S.league].name}.`);
+    const ss=S.seasonStats;
+    S.history.push({season:S.season,league:oldLg[pid],rank:ranks[pid],prize:ss.prize,wins:ss.wins,bets:ss.betOut-ss.betIn});
+    for(const d of S.dogs.slice()){
+      d.age++;
+      if(d.age>=6)for(const k of ["spd","sta","stt"])d[k]=Math.max(5,d[k]-rnd(1.5,4.5));
+      if(d.age>=6)d.pot=Math.max(20,d.pot-3);
+      if(d.age>=9){S.dogs=S.dogs.filter(x=>x!==d);rep.push(`${pfx(pid)}${d.name} geht mit ${d.age} Jahren in den Ruhestand (${d.wins} Siege).`)}
+      if(d.age===2)rep.push(`${pfx(pid)}${d.name} ist jetzt alt genug für Rennen.`);
+      d.lastValue=d.value; d.value=value(d);
+    }
+    S.pts=0; S.seasonStats=freshStats();
+  });
   for(const r of S.rivals){
     r.pts=0;
     for(const d of r.dogs){d.age++;if(d.age>=6)for(const k of ["spd","sta","stt"])d[k]=Math.max(5,d[k]-rnd(1.5,4.5))}
     r.dogs=r.dogs.filter(d=>d.age<8&&rating(d)>LIG[r.league].lo-8);
-    // Ställe passen sich ihrer Liga an
     const L=LIG[r.league];
     while(r.dogs.length<3){const d=genDog(L.lo,L.hi,r.style);d.age=ri(2,3);d.hist=fakeHist(d,r.league);r.dogs.push(d)}
     r.dogs.sort((a,b)=>rating(a)-rating(b));
     if(rating(r.dogs[0])<L.lo){const d=genDog(L.lo,L.hi,r.style);d.age=2;d.hist=fakeHist(d,r.league);r.dogs[0]=d}
   }
-  S.pts=0; S.season++; S.week=1; S.seasonStats=freshStats();
-  refreshStuds(); makeOffers();
+  S.season++; S.week=1;
+  refreshStuds();
+  S.players.forEach((p,i)=>{if(!p.over){S.cur=i;makeOffers()}});
   rep.forEach(log);
-  return {rep,tabs,myRank};
+  return {rep,tabs};
 }
 
 /* ============ Aktionen ============ */
@@ -589,12 +627,13 @@ const ACT={
     const L=LIG[race.league];
     if(S.cash<L.fee)return toast("Dafür reicht dein Geld nicht.");
     if(S.bets.some(b=>b.race===race.id))return toast("Auf dieses Rennen laufen schon Wetten. Melden geht nur vor der ersten Wette.");
-    race.entry=id; S.cash-=L.fee; S.seasonStats.costs+=L.fee; computeOdds(race); save(); render();
+    const slot=race.slots.find(s=>s.kind==="P"&&s.pid===S.cur); if(!slot)return;
+    slot.entry=id; S.cash-=L.fee; S.seasonStats.costs+=L.fee; computeOdds(race); save(); render();
   },
   withdraw(d){
-    const race=S.races.find(r=>r.id===d.r); if(!race||!race.entry)return;
+    const race=S.races.find(r=>r.id===d.r); const slot=race&&race.slots.find(s=>s.kind==="P"&&s.pid===S.cur&&s.entry); if(!slot)return;
     if(S.bets.some(b=>b.race===race.id))return toast("Auf dieses Rennen laufen schon Wetten.");
-    race.entry=null; S.cash+=LIG[race.league].fee; S.seasonStats.costs-=LIG[race.league].fee; computeOdds(race); save(); render();
+    slot.entry=null; S.cash+=LIG[race.league].fee; S.seasonStats.costs-=LIG[race.league].fee; computeOdds(race); save(); render();
   },
   bet(d){
     const race=S.races.find(r=>r.id===d.r); if(!race||race.done)return;
@@ -624,12 +663,13 @@ const ACT={
     const b=S.bets.find(x=>x.id===+d.id); if(!b||b.done)return;
     S.cash+=b.stake; S.seasonStats.betIn-=b.stake; S.bets=S.bets.filter(x=>x!==b); save(); render();
   },
-  run(d){const race=S.races.find(r=>r.id===d.r);if(race&&!race.done)startRace(race,d.q==="1")},
+  run(d){if(!canRun())return;const race=S.races.find(r=>r.id===d.r);if(race&&!race.done)startRace(race,d.q==="1")},
   endweek(){
     const open=S.races.filter(r=>!r.done).length;
     const go=()=>{const res=endWeek();showWeekReport(res)};
-    const mine=S.races.filter(r=>!r.done&&r.entry).length;
-    if(mine)openConfirm("Woche beenden?",`Noch ${open} Rennen offen, ${mine} davon mit deinem Hund. Sie laufen dann ohne Zuschauen.`,"Woche beenden",go);
+    if(!canRun())return;
+    const mine=S.races.filter(r=>!r.done&&r.slots.some(s=>s.entry)).length;
+    if(mine)openConfirm("Woche beenden?",`Noch ${open} Rennen offen, ${mine} davon mit Hunden der Spieler. Sie laufen dann ohne Zuschauen.`,"Woche beenden",go);
     else go();
   },
   loan(d){const a=+d.a;if(S.debt+a>loanLimit())return toast("Mehr Kredit gibt die Bank nicht.");S.debt+=a;S.cash+=a;log(`Kredit aufgenommen: ${dm(a)}.`);save();render()},
@@ -680,11 +720,13 @@ const ACT={
     if(S.dogs.length>=KENNEL_MAX)return toast("Dein Zwinger ist voll (8 Plätze).");
     runAuction(lot.dog,lot.start,"buy",lot);
   },
-  abid(){
-    const A=modalState&&modalState.auction; if(!A||A.done||A.mode!=="buy"||A.leader==="P"||A.out)return;
+  abid(d){
+    const A=modalState&&modalState.auction; const pid=+d.p; if(!A||A.done||A.out||(A.leader&&A.leader.h===pid))return;
+    const pp=S.players[pid]; if(!pp||pp.over||(A.mode==="sell"&&pid===A.seller))return;
+    if(pp.dogs.length>=KENNEL_MAX)return toast("Der Zwinger ist voll (8 Plätze).");
     const need=A.leader?A.price+stepOf(A.price):A.price;
-    if(S.cash<need)return toast("Dafür reicht dein Geld nicht.");
-    A.price=need; A.leader="P"; A.count=0; A.log.unshift(`Du bietest ${dm(need)}.`); tone(660,.08);
+    if(pp.cash<need)return toast("Dafür reicht das Geld nicht.");
+    A.price=need; A.leader={h:pid,name:pp.kennel}; A.count=0; A.log.unshift(isMulti()?`${pp.kennel} bietet ${dm(need)}.`:`Du bietest ${dm(need)}.`); tone(660,.08);
     drawAuction(A); schedule(A,rnd(900,1500));
   },
   aout(){const A=modalState&&modalState.auction;if(!A||A.done)return;A.out=true;A.log.unshift("Du steigst aus.");drawAuction(A);schedule(A,500)},
@@ -696,13 +738,21 @@ const ACT={
     const reserve=Math.max(0,Math.round(+$("aReserve").value||0));
     runAuction(dog,Math.max(100,Math.round(dog.value*.5/50)*50),"sell",{reserve});
   },
+  endturn(){
+    if(!isMulti()||S.phase!=="plan")return;
+    let nx=S.cur+1; while(nx<S.players.length&&S.players[nx].over)nx++;
+    if(nx<S.players.length){S.cur=nx;S.view="zwinger";save();render();handover()}
+    else{S.phase="race";S.view="rennen";S.raceTab=S.players.find(p=>!p.over).league;save();render();
+      openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Renntag</h3></div><div class="wbody"><p>Alle haben geplant. Jetzt laufen die Rennen der Woche. Schaut sie euch gemeinsam an oder lasst sie mit „Woche beenden“ automatisch laufen.</p><div class="row"><button class="btn def" data-act="close">Zur Rennbahn</button></div></div></section>`)}
+  },
+  setup(){openSetup()},
   sound(){S.sound=!S.sound;save();render()},
-  newgame(){openConfirm("Neues Spiel starten?","Dein aktueller Spielstand wird gelöscht.","Neu starten",()=>{newGame();render()})},
+  newgame(){openSetup()},
   close(){closeModal();render()},
   skip(){if(modalState&&modalState.anim)modalState.anim.skip=true},
   help(){S.view="hilfe";render()}
 };
-function inRaceEntry(id){return S.races.some(r=>!r.done&&r.entry===id)}
+function inRaceEntry(id){return S.races.some(r=>!r.done&&r.slots.some(s=>s.entry===id))}
 function sellPrice(d){return Math.round(d.value*.85/10)*10}
 
 /* ============ Auktion ============ */
@@ -730,7 +780,7 @@ function giveToRival(r,d){
 function runAuction(dog,start,mode,lot){
   const bidders=shuffle(S.rivals.slice()).slice(0,mode==="sell"?ri(3,5):ri(2,4))
     .map(r=>({r,max:Math.round(dog.value*rnd(mode==="sell"?.7:.6,mode==="sell"?1.35:1.4)/50)*50}));
-  const A={dog,mode,lot,price:start,leader:null,bidders,count:0,log:[`Ausruf: ${dm(start)}. Wer bietet?`],done:false,timer:null,out:false,reserve:mode==="sell"?(lot.reserve||0):0};
+  const A={dog,mode,lot,seller:S.cur,price:start,leader:null,bidders,count:0,log:[`Ausruf: ${dm(start)}. Wer bietet?`],done:false,timer:null,out:false,reserve:mode==="sell"?(lot.reserve||0):0};
   modalState={lock:true,auction:A};
   drawAuction(A); schedule(A,1300);
 }
@@ -752,22 +802,25 @@ function finishAuction(A){
   A.done=true; const d=A.dog;
   if(A.mode==="buy"){
     S.lots=S.lots.filter(l=>l.id!==A.lot.id);
-    if(A.leader==="P"){
-      S.cash-=A.price; delete d.estPot; d.boughtFor=A.price; d.train="ruhe"; d.hist=[];
-      S.dogs.push(d); A.res=`Zum Dritten! Verkauft an dich für ${dm(A.price)}.`;
-      log(`Auktion: ${d.name} für ${dm(A.price)} ersteigert.`); fanfare();
+    if(A.leader&&A.leader.h!==undefined){
+      const pp=S.players[A.leader.h];
+      pp.cash-=A.price; delete d.estPot; d.boughtFor=A.price; d.train="ruhe"; d.hist=[];
+      pp.dogs.push(d); A.res=`Zum Dritten! Verkauft an ${isMulti()?pp.kennel:"dich"} für ${dm(A.price)}.`;
+      log(`${pfx(A.leader.h)}Auktion: ${d.name} für ${dm(A.price)} ersteigert.`); fanfare();
     } else if(A.leader){
       giveToRival(A.leader.r,d); A.res=`Zum Dritten! Verkauft an ${A.leader.r.name} für ${dm(A.price)}.`;
       log(`Auktion: ${d.name} ging für ${dm(A.price)} an ${A.leader.r.name}.`);
     } else A.res="Kein Gebot. Das Los wird zurückgezogen.";
   } else {
+    const sp=S.players[A.seller];
     if(A.leader&&A.price>=A.reserve){
-      const net=Math.round(A.price*.95);
-      S.cash+=net; S.dogs=S.dogs.filter(x=>x!==d); d.hist=d.hist||[]; giveToRival(A.leader.r,d);
-      A.res=`Zum Dritten! ${d.name} geht für ${dm(A.price)} an ${A.leader.r.name}. Nach 5 % Gebühr bekommst du ${dm(net)}.`;
-      log(`Auktion: ${d.name} für ${dm(A.price)} an ${A.leader.r.name} versteigert.`); fanfare();
+      const net=Math.round(A.price*.95), bname=A.leader.r?A.leader.r.name:A.leader.name;
+      sp.cash+=net; sp.dogs=sp.dogs.filter(x=>x!==d); d.hist=d.hist||[];
+      if(A.leader.r)giveToRival(A.leader.r,d); else {const bp=S.players[A.leader.h];bp.cash-=A.price;d.train="ruhe";bp.dogs.push(d)}
+      A.res=`Zum Dritten! ${d.name} geht für ${dm(A.price)} an ${bname}. Nach 5 % Gebühr bekommt ${isMulti()?sp.kennel:"du"} ${dm(net)}.`;
+      log(`${pfx(A.seller)}Auktion: ${d.name} für ${dm(A.price)} an ${bname} versteigert.`); fanfare();
     } else {
-      S.cash-=50;
+      sp.cash-=50;
       A.res=`${A.leader?`Das Höchstgebot von ${dm(A.price)} liegt unter deinem Mindestpreis.`:"Kein Gebot."} ${d.name} bleibt bei dir. Einliefergebühr 50 DM.`;
       log(`Auktion: ${d.name} nicht verkauft (50 DM Gebühr).`);
     }
@@ -775,12 +828,13 @@ function finishAuction(A){
   modalState.lock=false; save(); drawAuction(A);
 }
 function drawAuction(A){
-  const d=A.dog, lead=A.leader==="P"?"Du":A.leader?A.leader.r.name:"noch kein Gebot";
+  const d=A.dog, lead=A.leader?(A.leader.r?A.leader.r.name:(isMulti()?A.leader.name:"Du")):"noch kein Gebot";
   const need=A.leader?A.price+stepOf(A.price):A.price;
-  const canBid=A.mode==="buy"&&!A.done&&!A.out&&A.leader!=="P";
+  const humans=S.players.map((p,i)=>({p,i})).filter(x=>!x.p.over&&!(A.mode==="sell"&&x.i===A.seller));
+  const hb=humans.map(({p,i})=>{const ok=!A.done&&!A.out&&!(A.leader&&A.leader.h===i)&&p.cash>=need&&p.dogs.length<KENNEL_MAX;
+    return `<button class="btn ${humans.length===1?"def":""}" data-act="abid" data-p="${i}" ${ok?"":"disabled"}>${isMulti()?esc(p.kennel)+": ":""}Bieten ${dm(need)}</button>`}).join("");
   const btns=A.done?`<button class="btn def" data-act="close">Weiter</button>`
-    :A.mode==="buy"?`<button class="btn def" data-act="abid" ${canBid?"":"disabled"}>Bieten: ${dm(need)}</button><button class="btn" data-act="aout" ${A.out||A.leader==="P"?"disabled":""}>Aussteigen</button><span class="small muted">Kasse ${dm(S.cash)}</span>`
-    :`<span class="muted">Die Rivalen bieten …</span>`;
+    :(hb+(!isMulti()&&A.mode==="buy"?`<button class="btn" data-act="aout" ${A.out||(A.leader&&A.leader.h!==undefined)?"disabled":""}>Aussteigen</button><span class="small muted">Kasse ${dm(S.cash)}</span>`:"")+(humans.length?"":`<span class="muted">Die Rivalen bieten …</span>`));
   openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Auktion · ${esc(d.name)}</h3></div><div class="wbody">
     ${dogCard(d,"lot")}
     <div class="row" style="justify-content:space-between"><span>Höchstbietender: <b>${esc(lead)}</b>${A.mode==="sell"&&A.reserve?`<br><span class="small">Mindestpreis ${dm(A.reserve)}</span>`:""}</span><span class="cash">${dm(A.price)}</span></div>
@@ -804,6 +858,26 @@ function vAuktion(){
 /* ============ Modals ============ */
 function openModal(html){$("modal").innerHTML=`<div class="modal" role="dialog" aria-modal="true">${html}</div>`}
 function closeModal(){if(modalState&&modalState.anim)modalState.anim.stop=true;if(modalState&&modalState.auction)clearTimeout(modalState.auction.timer);modalState=null;$("modal").innerHTML=""}
+function handover(){
+  openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Spielerwechsel</h3></div><div class="wbody">
+    <p class="small muted">Saison ${1985+S.season}, Woche ${S.week}</p><h4>${esc(S.kennel)} ist dran</h4>
+    <p>Gerät weitergeben. Trainieren, melden, wetten, kaufen, dann „Zug beenden“.</p>
+    <div class="row"><button class="btn def" data-act="close">Los geht’s</button></div></div></section>`);
+}
+function openSetup(){
+  const def=S&&S.players?S.players.map(p=>p.kennel).filter(n=>n!=="Dein Zwinger"):[];
+  openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Neues Spiel</h3></div><form class="wbody" id="setupForm">
+    <p>Bis zu vier Spieler teilen sich ein Gerät und ziehen nacheinander. Jeder hat einen eigenen Zwinger, eigenes Geld und eigene Hunde. Alle starten in der 3. Liga.</p>
+    <div class="row"><label for="spN">Spieler</label><select id="spN">${[1,2,3,4].map(n=>`<option value="${n}" ${n===Math.max(1,def.length)?"selected":""}>${n}</option>`).join("")}</select></div>
+    ${[0,1,2,3].map(i=>`<div class="row" data-sp="${i}"><label for="spName${i}" style="width:90px">Zwinger ${i+1}</label><input type="text" id="spName${i}" maxlength="26" value="${esc(def[i]||["Zwinger Nord","Zwinger Süd","Zwinger Ost","Zwinger West"][i])}"></div>`).join("")}
+    <p class="small muted">Der Spielstand bleibt nur in diesem Browser auf diesem Gerät. Nichts wird an einen Server geschickt.</p>
+    <div class="row"><button class="btn def" type="submit">Spiel starten</button><button class="btn" type="button" data-act="close">Abbrechen</button></div></form></section>`);
+  const upd=()=>{const n=+$("spN").value;document.querySelectorAll("[data-sp]").forEach(el=>el.hidden=+el.dataset.sp>=n)};
+  $("spN").addEventListener("change",upd); upd();
+  $("setupForm").addEventListener("submit",e=>{e.preventDefault();const n=+$("spN").value;
+    const names=[...Array(n).keys()].map(i=>$("spName"+i).value.trim()||`Zwinger ${i+1}`);
+    closeModal(); newGame(names); render(); if(isMulti())handover();});
+}
 function openConfirm(title,text,okLabel,fn){
   openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>${esc(title)}</h3></div><div class="wbody">
     <p>${esc(text)}</p><div class="row"><button class="btn def" id="okBtn">${esc(okLabel)}</button><button class="btn" data-act="close">Abbrechen</button></div></div></section>`);
@@ -823,11 +897,12 @@ function showWeekReport(res){
     const sr=res.seasonRep;
     season=`<h4>Saisonbilanz</h4><div class="log">${sr.rep.map(x=>`<div>${esc(x)}</div>`).join("")}</div>`;
   }
-  const over=S.over?`<div class="note"><b>Konkurs.</b> Die Bank gibt keinen Kredit mehr und dein Konto steht im Minus. Das Spiel ist vorbei.</div>`:"";
+  const over=allOver()?`<div class="note"><b>Konkurs.</b> Die Bank gibt keinen Kredit mehr. Das Spiel ist vorbei.</div>`:"";
   openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>${res.seasonRep?"Saisonende":"Wochenbericht"}</h3></div><div class="wbody">
     ${over}${season}<h4>Woche</h4><div class="log">${r}</div>
-    <div class="row">${S.over?`<button class="btn def" data-act="newgame">Neues Spiel</button>`:`<button class="btn def" data-act="close">Weiter zu Saison ${1985+S.season}, Woche ${S.week}</button>`}</div></div></section>`);
+    <div class="row">${allOver()?`<button class="btn def" data-act="newgame">Neues Spiel</button>`:`<button class="btn def" id="wkNext">Weiter zu Saison ${1985+S.season}, Woche ${S.week}</button>`}</div></div></section>`);
   render();
+  const nb=$("wkNext"); if(nb)nb.onclick=()=>{closeModal();render();if(isMulti())handover()};
 }
 
 /* ============ Rennen mit Animation ============ */
@@ -951,10 +1026,10 @@ function drawDog(ctx,x,y,coat,jk,fr){
 function showResult(race,P,sim,msgs,inModal){
   const rows=sim.order.map((box,pl)=>{
     const t=sim.fin[box];
-    const me=race.slots[box].kind==="P"&&race.entry;
+    const me=race.slots[box].kind==="P"&&race.slots[box].entry;
     return `<tr class="${me?"me":""}"><td>${pl+1}.</td><td><span class="chip" style="${chipStyle(box)}">${box+1}</span></td><td>${esc(P[box].name)}${sim.inj[box]?' <span class="tag red">verletzt</span>':""}</td><td>${esc(ownerOf(race,box))}</td><td class="num">${t.toFixed(2).replace(".",",")} s</td><td class="num">${PTS[pl]}</td></tr>`}).join("");
-  const bets=S.bets.filter(b=>b.race===race.id);
-  const bl=bets.length?`<h4>Deine Wetten</h4><div class="log">${bets.map(b=>`<div>${BT[b.type]} auf ${esc(b.name)}, ${dm(b.stake)} zu ${qf(b.odds)}: ${b.won?`<b class="up">gewonnen, ${dm(b.won)}</b>`:`<span class="dn">verloren</span>`}</div>`).join("")}</div>`:"";
+  const bets=[];S.players.forEach((pp,pid)=>pp.bets.filter(b=>b.race===race.id).forEach(b=>bets.push({...b,who:pfx(pid)})));
+  const bl=bets.length?`<h4>${isMulti()?"Wetten":"Deine Wetten"}</h4><div class="log">${bets.map(b=>`<div>${esc(b.who)}${BT[b.type]} auf ${esc(b.name)}, ${dm(b.stake)} zu ${qf(b.odds)}: ${b.won?`<b class="up">gewonnen, ${dm(b.won)}</b>`:`<span class="dn">verloren</span>`}</div>`).join("")}</div>`:"";
   const html=`<h4>Ergebnis</h4><div class="tblwrap"><table><thead><tr><th>Platz</th><th>Box</th><th>Hund</th><th>Stall</th><th>Zeit</th><th>Pkt</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${msgs.length?`<div class="log">${msgs.map(m=>`<div>${esc(m)}</div>`).join("")}</div>`:""}${bl}
     <div class="row"><button class="btn def" data-act="close">Weiter</button></div>`;
@@ -1058,30 +1133,34 @@ function raceCard(race){
   const hasBets=S.bets.some(b=>b.race===race.id);
   let rows;
   if(race.done){
-    rows=race.result.order.map((box,pl)=>`<tr class="${race.slots[box].kind==="P"&&race.entry?"me":""}"><td>${pl+1}.</td><td><span class="chip" style="${chipStyle(box)}">${box+1}</span></td><td>${esc(race.result.names[box])}</td><td>${esc(race.result.owners[box])}</td><td class="num">${race.result.fin[box].toFixed(2).replace(".",",")} s</td></tr>`).join("");
+    rows=race.result.order.map((box,pl)=>`<tr class="${race.slots[box].kind==="P"&&race.slots[box].entry?"me":""}"><td>${pl+1}.</td><td><span class="chip" style="${chipStyle(box)}">${box+1}</span></td><td>${esc(race.result.names[box])}</td><td>${esc(race.result.owners[box])}</td><td class="num">${race.result.fin[box].toFixed(2).replace(".",",")} s</td></tr>`).join("");
     rows=`<thead><tr><th>Platz</th><th>Box</th><th>Hund</th><th>Stall</th><th>Zeit</th></tr></thead><tbody>${rows}</tbody>`;
   } else {
     rows=P.map((d,i)=>{
-      const me=race.slots[i].kind==="P"&&race.entry;
+      const me=race.slots[i].kind==="P"&&race.slots[i].entry;
       return `<tr class="${me?"me":""}"><td><span class="chip" style="${chipStyle(i)}">${i+1}</span></td><td>${esc(d.name)} <span class="small muted">${d.age} J.</span></td><td>${esc(ownerOf(race,i))}</td><td>${formStr(d.hist)}</td>
-        <td><button class="btn sm" data-act="bet" data-r="${race.id}" data-b="${i}" data-t="S" aria-label="Siegwette auf ${esc(d.name)}">S ${qf(race.odds[i].w)}</button></td>
-        <td><button class="btn sm" data-act="bet" data-r="${race.id}" data-b="${i}" data-t="P" aria-label="Platzwette auf ${esc(d.name)}">P ${qf(race.odds[i].p)}</button></td></tr>`}).join("");
+        <td><button class="btn sm" data-act="bet" data-r="${race.id}" data-b="${i}" data-t="S" aria-label="Siegwette auf ${esc(d.name)}" ${canPlan()?"":"disabled"}>S ${qf(race.odds[i].w)}</button></td>
+        <td><button class="btn sm" data-act="bet" data-r="${race.id}" data-b="${i}" data-t="P" aria-label="Platzwette auf ${esc(d.name)}" ${canPlan()?"":"disabled"}>P ${qf(race.odds[i].p)}</button></td></tr>`}).join("");
     rows=`<thead><tr><th>Box</th><th>Hund</th><th>Stall</th><th>Form</th><th>Sieg</th><th>Platz</th></tr></thead><tbody>${rows}</tbody>`;
   }
   let entry="";
-  if(mine&&!race.done){
-    if(race.entry){entry=`<div class="row">Gemeldet: <b>${esc(dogById(race.entry).name)}</b> <button class="btn sm" data-act="withdraw" data-r="${race.id}" ${hasBets?"disabled":""}>Abmelden</button></div>`}
+  const myslot=race.slots.find(s=>s.kind==="P"&&s.pid===S.cur);
+  if(mine&&myslot&&!race.done&&canPlan()){
+    if(myslot.entry){entry=`<div class="row">Gemeldet: <b>${esc(dogById(myslot.entry).name)}</b> <button class="btn sm" data-act="withdraw" data-r="${race.id}" ${hasBets?"disabled":""}>Abmelden</button></div>`}
     else{
       const ok=S.dogs.filter(d=>d.age>=2&&!d.inj&&!d.preg&&d.ran!==wk()&&!inRaceEntry(d.id)&&d.fat<=85);
       entry=ok.length?`<div class="row"><label for="entry-${race.id}">Eigenen Hund melden:</label><select id="entry-${race.id}">${ok.map(d=>`<option value="${d.id}">${esc(d.name)} (Fitness ${Math.round(100-d.fat)})</option>`).join("")}</select><button class="btn" data-act="enter" data-r="${race.id}" ${hasBets?"disabled":""}>Melden (${dm(L.fee)})</button></div>`
         :`<p class="small muted">Kein einsatzbereiter Hund für dieses Rennen.</p>`;
     }
   }
-  const betRow=race.done?"":`<div class="row"><label for="stake-${race.id}">Einsatz</label><input type="number" id="stake-${race.id}" min="10" step="10" value="50"> DM
+  const others=race.slots.filter(s=>s.kind==="P"&&s.pid!==S.cur&&s.entry);
+  if(isMulti()&&others.length&&!race.done)entry+=`<div class="small">${others.map(s=>`${esc(S.players[s.pid].kennel)} startet mit ${esc(dogById(s.entry).name)}`).join(" · ")}</div>`;
+  const runRow=`<div class="row"><button class="btn def" data-act="run" data-r="${race.id}">Rennen ansehen</button><button class="btn" data-act="run" data-r="${race.id}" data-q="1">Nur Ergebnis</button></div>`;
+  const betRow=race.done?"":!canPlan()?runRow:`<div class="row"><label for="stake-${race.id}">Einsatz</label><input type="number" id="stake-${race.id}" min="10" step="10" value="50"> DM
       ${S.bets.filter(b=>b.race===race.id).map(b=>`<span class="tag">${BT[b.type]} ${esc(b.name)} ${dm(b.stake)} <button class="btn sm" data-act="unbet" data-id="${b.id}" aria-label="Wette zurücknehmen">×</button></span>`).join(" ")}</div>
       <div class="row small"><span>Reihenfolge:</span>${[1,2,3].map(k=>`<select id="ex${k}-${race.id}" data-ex="${race.id}" aria-label="${k}. Platz">${k===3?`<option value="">3.: keiner</option>`:""}${P.map((d,i)=>`<option value="${i}" ${i===k-1&&k<3?"selected":""}>${k}.: ${i+1} ${esc(d.name)}</option>`).join("")}</select>`).join("")}</div>
       <div class="row small"><span id="exq-${race.id}">${exqText(race)}</span><button class="btn sm" data-act="combo" data-r="${race.id}" data-t="Z">Zweierwette</button><button class="btn sm" data-act="combo" data-r="${race.id}" data-t="D">Dreierwette</button></div>
-      <div class="row"><button class="btn def" data-act="run" data-r="${race.id}">Rennen ansehen</button><button class="btn" data-act="run" data-r="${race.id}" data-q="1">Nur Ergebnis</button></div>`;
+      ${canRun()?runRow:`<p class="small muted">Gelaufen wird am Renntag, wenn alle Spieler ihren Zug beendet haben.</p>`}`;
   const condTxt={gut:"Bahn gut",schwer:"Bahn schwer, Ausdauer zählt mehr",hart:"Bahn hart gefroren, schnell, Verletzungsgefahr"}[race.cond];
   return `<section class="card"><div class="nm"><span>Rennen ${race.no}: ${esc(race.name)}</span>${race.done?'<span class="tag inv">gelaufen</span>':""}</div>
     <div class="row small"><span class="tag">${race.dist} m</span><span class="tag">${race.weather}</span><span>${condTxt}</span><span>Preisgeld ${dm(L.purse)}${mine?` · Startgeld ${dm(L.fee)}`:""}</span></div>
@@ -1131,7 +1210,8 @@ function vHilfe(){
   <p>Jeder Hund läuft höchstens ein Rennen pro Woche. Für Plätze 1 bis 5 gibt es Preisgeld, und deine Punkte zählen für die Ligatabelle. Die besten zwei steigen auf, mit höherem Preisgeld und stärkeren Gegnern.</p>
   <p>Wetten kannst du auf jedes Rennen jeder Liga, auch ohne eigenen Hund: Sieg, Platz (Rang 1 oder 2), Zweierwette und Dreierwette. Die Quoten setzt der Buchmacher. Er schätzt gut, aber nicht perfekt. Die Formzeile zeigt die letzten Platzierungen.</p>
   <p>Im Auktionshaus kommen jede Woche drei Hunde unter den Hammer. Du bietest live gegen die Rivalen. Dort kannst du auch eigene Hunde einliefern, mit oder ohne Mindestpreis. Oft bringt das mehr als der Händler, aber nicht immer.</p>
-  <p>Im Büro stellst du Personal ein, unterschreibst einen Sponsorvertrag und nimmst Kredit auf. In der Zucht kreuzt du eine Hündin mit einem Rüden. Hunde altern jede Saison, ab 6 Jahren lassen sie nach, mit 9 gehen sie in Rente. Dein Spielstand wird in diesem Browser gespeichert.</p>
+  <p>Im Büro stellst du Personal ein, unterschreibst einen Sponsorvertrag und nimmst Kredit auf. In der Zucht kreuzt du eine Hündin mit einem Rüden. Hunde altern jede Saison, ab 6 Jahren lassen sie nach, mit 9 gehen sie in Rente. Dein Spielstand wird nur in diesem Browser gespeichert und nirgendwohin geschickt.</p>
+  <p>Mehrspieler: Unter Büro, „Neues Spiel“ wählst du 1 bis 4 Spieler an einem Gerät. Jede Woche plant erst jeder Spieler seinen Zug (Training, Meldungen, Wetten, Käufe), dann laufen am Renntag alle Rennen gemeinsam. In der Auktion bieten alle Spieler gegeneinander und gegen die Rivalen.</p>
   <div class="row"><button class="btn def" data-act="nav" data-v="zwinger">Los geht’s</button></div>`);
 }
 function side(){
@@ -1141,18 +1221,25 @@ function side(){
   const myRank=table(S.league).findIndex(t=>t.me)+1;
   const sp=S.sponsor?`<dt>Sponsor</dt><dd>+${dm(S.sponsor.weekly)}</dd>`:"";
   const myRaces=S.races.filter(r=>r.league===S.league);
-  const entries=myRaces.map(r=>`<div class="small">Rennen ${r.no}: ${r.entry?esc(dogById(r.entry).name):"<span class='muted'>kein Hund gemeldet</span>"}${r.done?" ✓":""}</div>`).join("");
-  return win("Kasse",`<div class="cash ${S.cash<0?"neg":""}">${dm(S.cash)}</div>
+  const entries=myRaces.map(r=>{const sl=r.slots.find(s=>s.kind==="P"&&s.pid===S.cur);return `<div class="small">Rennen ${r.no}: ${sl&&sl.entry?esc(dogById(sl.entry).name):"<span class='muted'>kein Hund gemeldet</span>"}${r.done?" ✓":""}</div>`}).join("");
+  let nextName="";{let nx=S.cur+1;while(nx<S.players.length&&S.players[nx].over)nx++;nextName=nx<S.players.length?S.players[nx].kennel:""}
+  const mainBtn=!isMulti()?`<button class="btn def" data-act="endweek" ${S.over?"disabled":""}>Woche beenden ▸</button>`
+    :S.phase==="plan"?`<button class="btn def" data-act="endturn">Zug beenden ▸</button><p class="small muted">${nextName?`Danach ist ${esc(nextName)} dran.`:"Danach beginnt der Renntag."}</p>`
+    :`<button class="btn def" data-act="endweek">Woche beenden ▸</button>`;
+  const plist=isMulti()?win("Spieler",`<div class="tblwrap"><table><tbody>${S.players.map((p,i)=>`<tr class="${i===S.cur&&S.phase==="plan"?"me":""}"><td>${i===S.cur&&S.phase==="plan"?"▶ ":""}${esc(p.kennel)}</td><td>${p.over?"Konkurs":LIG[p.league].name.replace(". Liga",".L")}</td><td class="num">${p.pts} P</td><td class="num">${dm(p.cash)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="small muted">${S.phase==="plan"?"Planungsphase: einer nach dem anderen.":"Renntag: alle Rennen dürfen laufen."}</p>`):"";
+  return plist+win(isMulti()?`Kasse · ${esc(S.kennel)}`:"Kasse",`<div class="cash ${S.cash<0?"neg":""}">${dm(S.cash)}</div>
     <dl class="kv"><dt>Saison</dt><dd>${1985+S.season}, Woche ${S.week}/${WEEKS}</dd><dt>Liga</dt><dd>${LIG[S.league].name}, Platz ${myRank}</dd><dt>Punkte</dt><dd>${S.pts}</dd>
     <dt>Hunde</dt><dd>${S.dogs.length}/${KENNEL_MAX}</dd>${S.debt?`<dt>Kredit</dt><dd class="dn">${dm(S.debt)}</dd>`:""}
     <dt>Kosten Woche</dt><dd>−${dm(upkeep+wages+tc)}</dd>${sp}</dl>
     <h4>Deine Liga diese Woche</h4>${entries}
-    <button class="btn def" data-act="endweek" ${S.over?"disabled":""}>Woche beenden ▸</button>
+    ${mainBtn}
     <p class="small muted">${open?`${open} von ${S.races.length} Rennen noch offen. Sie laufen beim Wochenwechsel automatisch.`:"Alle Rennen dieser Woche sind gelaufen."}</p>`);
 }
 function render(){
   $("menubar").innerHTML=`<span class="logo" aria-hidden="true"><svg width="22" height="14" viewBox="0 0 22 14" shape-rendering="crispEdges"><path fill="#000" d="M0 5h2v1H0zM2 6h9v3H2zM9 5h3v5H9zM12 3h2v3h-2zM13 2h4v2h-4zM17 3h2v1h-2zM13 1h1v1h-1zM3 9h1v2H3zM2 11h1v2H2zM10 10h1v2h-1zM11 12h1v1h-1z"/></svg>Rennhund</span>`+
-    VIEWS.map(([k,n])=>`<button data-act="nav" data-v="${k}" aria-current="${S.view===k}">${n}</button>`).join("");
+    VIEWS.map(([k,n])=>`<button data-act="nav" data-v="${k}" aria-current="${S.view===k}">${n}</button>`).join("")+
+    (isMulti()?`<span class="logo" style="margin-left:auto">${S.phase==="plan"?"▶ "+esc(S.kennel):"Renntag"}</span>`:"");
   const v={zwinger:vZwinger,training:vTraining,markt:vMarkt,zucht:vZucht,auktion:vAuktion,rennen:vRennen,tabelle:vTabelle,buero:vBuero,chronik:vChronik,hilfe:vHilfe}[S.view]||vZwinger;
   $("main").innerHTML=v();
   $("side").innerHTML=side()+(S.sponsor||S.offers.length?win("Sponsor",S.sponsor?(()=>{const [a,b]=goalProg(S.sponsor.goal);return `<p class="small">${esc(S.sponsor.name)}: ${goalText(S.sponsor.goal)}</p><p class="small">Stand: ${S.sponsor.goal.type==="rank"?`Platz ${a}`:`${a} / ${b}`}</p>`})():`<p class="small">${S.offers.length} Angebote warten im <button class="btn sm" data-act="nav" data-v="buero">Büro</button>.</p>`):"");
@@ -1168,13 +1255,15 @@ document.addEventListener("change",e=>{
   const a=[1,2,3].map(k=>$(`ex${k}-${id}`).value).filter(v=>v!=="").map(Number);
   const q=$("exq-"+id); if(q)q.textContent=exqText(race,a);
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("modal").innerHTML&&!S.over&&!(modalState&&modalState.lock)){closeModal();render()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("modal").innerHTML&&!allOver()&&!(modalState&&modalState.lock)){closeModal();render()}});
 
 function start(data){
-  S=(data&&data.S&&data.S.v===2)?data.S:load();
-  if(!S){newGame()}
+  S=(data&&data.S&&(data.S.v===2||data.S.v===3))?migrate(data.S):load();
+  let fresh=false;
+  if(S)bind(); else {newGame();fresh=true}
   if(!S.lots)refreshLots();
   render();
+  if(fresh)openSetup();
 }
 try{window.claude?.hot?.snapshot?.(()=>({S}))}catch(e){}
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

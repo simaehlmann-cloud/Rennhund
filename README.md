@@ -2,6 +2,7 @@
 
 Windhund-Manager im Stil der 80er: Du führst ab 1986 einen kleinen Zwinger, trainierst Hunde, meldest sie zu Rennen,
 wettest in D-Mark, ersteigerst Hunde im Auktionshaus, züchtest und steigst durch drei Ligen auf.
+Allein oder mit bis zu vier Spielern abwechselnd an einem Gerät.
 Das Spiel ist eine einzelne HTML-Datei und läuft ohne Server, komplett offline.
 
 Dieses Repo macht daraus drei Varianten aus **einer** Quelle:
