@@ -1,5 +1,6 @@
 // Erzeugt Store-Screenshots in den von Apple und Google verlangten Größen nach store/screenshots/.
-// Aufruf: npm run build && node tools/store-screenshots.mjs
+// Deutsch nach store/screenshots/, Englisch nach store/screenshots/en/.
+// Aufruf: npm run screenshots
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -7,9 +8,10 @@ import { mkdirSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const root = new URL("..", import.meta.url).pathname;
-const out = join(root, "store/screenshots");
-mkdirSync(out, { recursive: true });
-const url = pathToFileURL(join(root, "www/index.html")).href;
+const LANGS = {
+  de: { page: "index.html", locale: "de-DE", out: "store/screenshots", kennel: "Zwinger Moorlicht", tagline: "Windhund-Manager · seit 1986" },
+  en: { page: "en.html", locale: "en-GB", out: "store/screenshots/en", kennel: "Moorlicht Kennel", tagline: "Greyhound manager · since 1986" },
+};
 
 // Zielgrößen: iPhone 6,9" 1320×2868, iPad 13" 2064×2752, Android-Handy 1080×1920
 const DEVICES = [
@@ -20,14 +22,18 @@ const DEVICES = [
 const SCENES = ["zwinger", "rennen-live", "rennen", "tabelle", "auktion"];
 
 const browser = await chromium.launch();
+for (const L of Object.values(LANGS)) {
+const out = join(root, L.out);
+mkdirSync(out, { recursive: true });
+const url = pathToFileURL(join(root, "www", L.page)).href;
 for (const d of DEVICES) {
-  const page = await browser.newPage({ viewport: d.viewport, deviceScaleFactor: d.scale, hasTouch: true, isMobile: true });
+  const page = await browser.newPage({ viewport: d.viewport, deviceScaleFactor: d.scale, hasTouch: true, isMobile: true, locale: L.locale });
   await page.goto(url);
   await page.waitForFunction(() => typeof window.__bf === "object");
   // Ein glaubwürdiger Spielstand: ein paar Wochen gespielt, zwei Hunde gekauft
-  await page.evaluate(() => {
+  await page.evaluate(kennel => {
     Math.random = (() => { let s = 1986; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-    closeModal(); newGame(["Zwinger Moorlicht"], "normal"); S.tut = 99;
+    closeModal(); newGame([kennel], "normal"); S.tut = 99;
     S.cash += 6000;
     for (const m of S.market.slice().sort((a, b) => a.price - b.price).slice(0, 2)) ACT.buy({ id: m.id });
     for (let i = 0; i < 5; i++) {
@@ -39,7 +45,7 @@ for (const d of DEVICES) {
       endWeek();
     }
     closeModal(); render();
-  });
+  }, L.kennel);
   for (const sc of SCENES) {
     await page.evaluate(sc => {
       closeModal();
@@ -64,8 +70,10 @@ await fg.setContent(`<html><head><link rel="stylesheet" href="${pathToFileURL(jo
 <img src="${pathToFileURL(join(root, "assets/icon-only.png")).href}" style="width:300px;height:300px;image-rendering:pixelated;box-shadow:8px 8px 0 #000">
 <div style="background:#fff;border:4px solid #000;box-shadow:8px 8px 0 #000;padding:26px 34px">
 <div style="font-size:64px;font-weight:700;letter-spacing:2px">RENNHUND</div>
-<div style="font-family:VT323,monospace;font-size:38px;margin-top:8px">Windhund-Manager · seit 1986</div></div></body></html>`);
+<div style="font-family:VT323,monospace;font-size:38px;margin-top:8px">${L.tagline}</div></div></body></html>`);
 await fg.waitForTimeout(500);
 await fg.screenshot({ path: join(out, "play-feature-graphic-1024x500.png") });
+await fg.close();
+}
 await browser.close();
 console.log("Screenshots in store/screenshots/");

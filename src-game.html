@@ -10747,6 +10747,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const LANG="de";
+const DEF_KENNEL="Dein Zwinger";
 const dm=n=>Math.round(n).toLocaleString("de-DE")+" DM";
 const qf=o=>o.toFixed(1).replace(".",",");
 const $=id=>document.getElementById(id);
@@ -10870,7 +10872,7 @@ function newPlayer(name,i){
     pts:0,seasonStats:freshStats(),history:[],bets:[],sellSel:null,over:false};
 }
 function newGame(names,diff){
-  names=(names&&names.length?names:["Dein Zwinger"]).slice(0,4);
+  names=(names&&names.length?names:[DEF_KENNEL]).slice(0,4);
   S={v:3,nextId:0,season:1,week:1,rivals:[],market:[],studs:[],races:[],log:[],lots:[],players:[],cur:0,phase:"plan",
      view:"zwinger",raceTab:BOTTOM,tabTab:3,sound:true,pyr:true,tut:0,diff:DIFF[diff]?diff:"normal"};
   bind();
@@ -11449,6 +11451,7 @@ const ACT={
   setup(){openSetup()},
   sound(){S.sound=!S.sound;save();render()},
   vibe(){S.vibe=S.vibe===false;save();render();if(S.vibe)DEV.buzz(false)},
+  lang(){const to=LANG==="de"?"en":"de";try{localStorage.setItem("rennhund-lang",to)}catch(e){}save();location.href=window.RH_LANGS[to]},
   newgame(){openSetup()},
   close(){closeModal();render()},
   skip(){if(modalState&&modalState.anim)modalState.anim.skip=true},
@@ -11570,7 +11573,7 @@ function handover(){
     <div class="row"><button class="btn def" data-act="close">Los geht’s</button></div></div></section>`);
 }
 function openSetup(){
-  const def=S&&S.players?S.players.map(p=>p.kennel).filter(n=>n!=="Dein Zwinger"):[];
+  const def=S&&S.players?S.players.map(p=>p.kennel).filter(n=>n!==DEF_KENNEL):[];
   openModal(`<section class="win narrow"><div class="tbar"><span class="box"></span><h3>Neues Spiel</h3></div><form class="wbody" id="setupForm">
     <p>Bis zu vier Spieler teilen sich ein Gerät und ziehen nacheinander. Jeder hat einen eigenen Zwinger, eigenes Geld und eigene Hunde. Alle starten ganz unten in Liga D5.</p>
     <div class="row"><label for="spD">Schwierigkeit</label><select id="spD">${Object.keys(DIFF).map(k=>`<option value="${k}" ${k===((S&&S.diff)||"normal")?"selected":""}>${DIFF[k].n}</option>`).join("")}</select></div>
@@ -11826,7 +11829,7 @@ function vTraining(){
     <div class="row"><span>Alle gesunden Hunde:</span>${Object.keys(PROGS).map(k=>`<button class="btn sm" data-act="allTrain" data-p="${k}">${PROGS[k].n}</button>`).join("")}</div>
     <div class="tblwrap"><table><thead><tr><th>Hund</th><th colspan="5">Programm</th></tr></thead><tbody>${rows||`<tr><td class="muted">Keine Hunde im Zwinger.</td></tr>`}</tbody></table></div>
     <h4>Programme</h4><div class="tblwrap"><table><thead><tr><th>Programm</th><th>Kosten</th><th>Müdigkeit</th><th>Verbessert</th></tr></thead><tbody>${legend}</tbody></table></div>
-    <p class="small muted">Mit ${STAFF.trainer.tiers[S.staff.trainer].n==="Keiner"?"einem Trainer":STAFF.trainer.tiers[S.staff.trainer].n} im Büro wird jedes Training wirksamer.</p>`);
+    <p class="small muted">Mit ${!S.staff.trainer?"einem Trainer":STAFF.trainer.tiers[S.staff.trainer].n} im Büro wird jedes Training wirksamer.</p>`);
 }
 function vMarkt(){
   return win("Hundemarkt",`<p>Das Angebot wechselt jede Woche teilweise. Das Talent ist eine Schätzung des Gutachters und kann danebenliegen. Verkaufen kannst du im Zwinger, versteigern im Auktionshaus.</p>
@@ -11936,7 +11939,7 @@ function vBuero(){
     <div class="row">${[500,1000,2500].map(a=>`<button class="btn sm" data-act="loan" data-a="${a}" ${S.debt+a>lim?"disabled":""}>+${dm(a)}</button>`).join("")}${[500,1000,S.debt].filter((a,i,arr)=>a>0&&arr.indexOf(a)===i).map(a=>`<button class="btn sm" data-act="repay" data-a="${a}" ${S.cash<a||S.debt<=0?"disabled":""}>Tilgen ${dm(a)}</button>`).join("")}</div>`;
   return win("Büro",`<h4>Personal</h4><div class="grid">${staff}</div><h4>Sponsor</h4>${sp}<h4>Bank</h4>${bank}
     <h4>Spielstände</h4>${vSlots()}
-    <h4>Spiel</h4><div class="row"><button class="btn sm" data-act="sound">Ton: ${S.sound?"an":"aus"}</button><button class="btn sm" data-act="vibe">Vibration: ${S.vibe===false?"aus":"an"}</button><button class="btn sm" data-act="newgame">Neues Spiel</button><button class="btn sm" data-act="wipe">Daten auf diesem Gerät löschen</button></div>
+    <h4>Spiel</h4><div class="row"><button class="btn sm" data-act="sound">Ton: ${S.sound?"an":"aus"}</button><button class="btn sm" data-act="vibe">Vibration: ${S.vibe===false?"aus":"an"}</button>${window.RH_LANGS?`<button class="btn sm" data-act="lang">Sprache: Deutsch</button>`:""}<button class="btn sm" data-act="newgame">Neues Spiel</button><button class="btn sm" data-act="wipe">Daten auf diesem Gerät löschen</button></div>
     <h4>Datenschutz</h4>${privacyText()}`);
 }
 function vChronik(){return win("Chronik",`<div class="log">${S.log.map(l=>`<div><b>${l.t}</b>${esc(l.m)}</div>`).join("")}</div>`)}

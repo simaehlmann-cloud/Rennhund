@@ -25,6 +25,8 @@ assets/                Quellbilder für App-Icons und Splash (@capacitor/assets)
 android/               Android-Projekt (Android Studio / Gradle)
 ios/                   iOS-Projekt (Xcode, Swift Package Manager)
 store/                 Texte für App Store und Google Play, store/screenshots/ fertige Store-Bilder
+i18n/en.json           Englische Texte (Deutsch → Englisch), daraus wird www/en.html gebaut
+tools/i18n-lib.mjs     Findet alle Spieltexte im Code und setzt die Übersetzungen ein
 tests/smoketest.mjs    Automatischer Spieltest: spielt 3 Saisons in 3 Schwierigkeiten durch
 tools/store-screenshots.mjs  Erzeugt die Store-Bilder (iPhone 6,9", iPad 13", Android, Feature-Grafik)
 docs/                  Schritt-für-Schritt: iOS App Store, Google Play
@@ -76,6 +78,11 @@ Einmalig nötig: *Settings → Pages → Source: GitHub Actions*.
 
 Neue Spielversion als `src-game.html` ablegen, dann `npm run sync`. Das baut `www/` neu und kopiert es
 in beide App-Projekte. Für den Store die Versionsnummer erhöhen (siehe Doku).
+
+**Englische Fassung:** Das Spiel wird auf Deutsch geschrieben. Beim Bauen entsteht daraus zusätzlich `www/en.html`
+mit den Texten aus `i18n/en.json`. Kommt ein neuer deutscher Text dazu, bricht `npm run build` ab und nennt ihn;
+dann in `i18n/en.json` unter `text` die Übersetzung ergänzen (`null` heißt: bleibt so, etwa bei Namen).
+Die Sprache richtet sich nach dem Gerät (Deutsch, sonst Englisch) und lässt sich im Büro umschalten.
 
 ## Testen und Store-Bilder
 

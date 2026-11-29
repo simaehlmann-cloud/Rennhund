@@ -8,23 +8,25 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
 const root = new URL("..", import.meta.url).pathname;
-const url = pathToFileURL(join(root, "www/index.html")).href;
+const pageUrl = f => pathToFileURL(join(root, "www", f)).href;
 const SEASONS = +(process.env.SEASONS || 3);
+// Jede Sprachfassung läuft mit; die englische wird aus i18n/en.json gebaut.
 const CONFIGS = [
-  { diff: "leicht", players: 1 },
-  { diff: "normal", players: 2 },
-  { diff: "schwer", players: 4 },
+  { diff: "leicht", players: 1, lang: "de" },
+  { diff: "normal", players: 2, lang: "de" },
+  { diff: "schwer", players: 4, lang: "de" },
+  { diff: "normal", players: 2, lang: "en" },
 ];
 
 const browser = await chromium.launch();
 let failed = 0;
 
 for (const cfg of CONFIGS) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: cfg.lang === "en" ? "en-GB" : "de-DE" });
   const errors = [];
   page.on("pageerror", e => errors.push(e.stack || e.message));
   page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
-  await page.goto(url);
+  await page.goto(pageUrl(cfg.lang === "en" ? "en.html" : "index.html"));
   await page.waitForFunction(() => typeof window.__bf === "object");
   const t0 = Date.now();
   const res = await page.evaluate(async ({ cfg, SEASONS }) => {
@@ -102,11 +104,11 @@ for (const cfg of CONFIGS) {
   const dt = ((Date.now() - t0) / 1000).toFixed(1);
   if (res.error || errors.length) {
     failed++;
-    console.log(`✗ ${cfg.diff}, ${cfg.players} Spieler (${dt} s)`);
+    console.log(`✗ ${cfg.lang}, ${cfg.diff}, ${cfg.players} Spieler (${dt} s)`);
     if (res.error) console.log("  " + res.error);
     for (const e of errors.slice(0, 5)) console.log("  " + e.split("\n").slice(0, 4).join("\n  "));
   } else {
-    console.log(`✓ ${cfg.diff}, ${cfg.players} Spieler: bis Saison ${1985 + res.season} Woche ${res.week} in ${dt} s`);
+    console.log(`✓ ${cfg.lang}, ${cfg.diff}, ${cfg.players} Spieler: bis Saison ${1985 + res.season} Woche ${res.week} in ${dt} s`);
     for (const p of res.players) console.log("    " + p);
     for (const l of res.log) console.log("    " + l);
   }
