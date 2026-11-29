@@ -41,10 +41,10 @@ jobs:
           set -e
           ls /Applications | grep -i '^Xcode' || true
           # Ziel ist Xcode 27. Solange der Läufer es nicht hat, das neueste 26.
-          APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)
           if [ -z "$APP" ]; then
             echo "::notice::Xcode 27 ist auf diesem GitHub-Läufer noch nicht installiert – nehme das neueste Xcode 26."
-            APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+            APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
           fi
           [ -n "$APP" ] || { echo "Weder Xcode 27 noch 26 auf diesem Läufer gefunden."; exit 1; }
           sudo xcode-select -switch "$APP"
